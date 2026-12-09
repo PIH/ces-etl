@@ -322,7 +322,7 @@ SET cp.recent_weight = tmp.weight;
 
 drop table if exists patient_bmi;
 CREATE TEMPORARY TABLE patient_bmi AS 
-	SELECT patient_id ,CASE WHEN cp2.recent_height IS NULL THEN NULL ELSE (cp2.recent_weight/((cp2.recent_height/100) * (cp2.recent_height/100)))END AS bmi
+	SELECT patient_id ,CASE WHEN cp2.recent_height IS NULL THEN NULL ELSE (cp2.recent_weight/NULLIF((cp2.recent_height/100) * (cp2.recent_height/100), 0))END AS bmi
 	FROM ces_patients cp2;
 
 -- UPDATE ces_patients cp 
