@@ -395,8 +395,9 @@ UPDATE salud_mental_paciente t
 SET t.Date_most_recent_PHQ9 = last_obs_datetime_from_temp(t.patient_id,'PIH','11586');
 
 
+-- Most recent score must come from the latest screening, not the first (MEX-681)
 UPDATE salud_mental_paciente t 
-SET t.Most_recent_PHQ9 = first_value_numeric_from_temp(t.patient_id,'PIH','11586');
+SET t.Most_recent_PHQ9 = last_value_numeric_from_temp(t.patient_id,'PIH','11586');
 
 
 -- ------------- GAD-7 Score Data -------------------------------------
@@ -415,8 +416,9 @@ SET t.Date_most_recent_GAD7 = last_obs_datetime_from_temp(t.patient_id,'PIH','11
 
 
 
+-- Most recent score must come from the latest screening, not the first (MEX-681)
 UPDATE salud_mental_paciente t 
-SET t.Most_recent_GAD7 = first_value_numeric_from_temp(t.patient_id,'PIH','11733');
+SET t.Most_recent_GAD7 = last_value_numeric_from_temp(t.patient_id,'PIH','11733');
 
 -- ------------- PHQ-9 & GAD-7  Questions -------------------------------------
 
