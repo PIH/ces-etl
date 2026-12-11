@@ -209,19 +209,30 @@ update salud_mental_encountero set next_appointment = date(obs_value_datetime_fr
 -- First thing is to get all medication obs name obs in order.
 
 select concept_from_mapping('PIH','1282') into @medName;
-SET @row_number=0;
 
 drop table if exists temp_mh_medication_name_obs;
 create temporary table temp_mh_medication_name_obs
+(enc_rank int)
 select encounter_id encounter_id_src,
        obs_id,
        obs_group_id,
        value_drug,
-       @row_number:=if(@encounter_id = encounter_id, @row_number + 1, 1) enc_rank,
-       @encounter_id:=encounter_id encounter_id
+       date_created,
+       encounter_id
 from   temp_obs 
-where  concept_id = @medName -- AND person_id=51
-order by encounter_id, obs_group_id, date_created asc;
+where  concept_id = @medName; -- AND person_id=51
+
+-- enc_rank = 1 + the number of the encounter's medication name obs before it
+-- by obs_group_id (a missing group first), date_created, obs_id
+update temp_mh_medication_name_obs t
+set t.enc_rank =
+    (select count(*) from temp_obs c
+     where c.concept_id = @medName
+       and c.encounter_id = t.encounter_id
+       and (ifnull(c.obs_group_id, -1) < ifnull(t.obs_group_id, -1)
+            or (ifnull(c.obs_group_id, -1) = ifnull(t.obs_group_id, -1)
+                and (c.date_created < t.date_created
+                     or (c.date_created = t.date_created and c.obs_id < t.obs_id))))) + 1;
 create index temp_mh_medication_name_obs_idx1 on temp_mh_medication_name_obs(encounter_id, enc_rank);
 
 update salud_mental_encountero e
