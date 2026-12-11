@@ -33,12 +33,20 @@ from person p
                                                               from person_name n2
                                                               where n2.person_id = p.person_id
                                                                 and n2.voided = 0
-                                                              order by n2.preferred desc, n2.date_created desc
+                                                              order by n2.preferred desc, n2.date_created desc, n2.person_name_id desc
                                                               limit 1)
          LEFT OUTER JOIN person_address a ON a.person_address_id = (select person_address_id
                                                                     from person_address a2
                                                                     where a2.person_id = p.person_id
                                                                       and a2.voided = 0
-                                                                    order by a2.preferred desc, a2.date_created desc
+                                                                    order by a2.preferred desc, a2.date_created desc, a2.person_address_id desc
                                                                     limit 1)
 where p.voided = 0;
+
+drop view if exists locations;
+create or replace view locations as
+select
+    location_id,
+    name as location_name,
+    location_tag_ancestor(location_id, 'Health Facility Location') as site
+from location;

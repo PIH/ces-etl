@@ -184,7 +184,7 @@ SET height = o.value_numeric;
 drop table if exists patient_bmi;
 CREATE TEMPORARY TABLE patient_bmi AS 
 	SELECT patient_id ,encounter_id, CASE WHEN (cp2.height IS NOT NULL and  cp2.weight is not null) THEN  
-						 (cp2.weight/((cp2.height/100) * (cp2.height/100)))END AS bmi
+						 (cp2.weight/NULLIF((cp2.height/100) * (cp2.height/100), 0))END AS bmi
 	FROM temp_vitals cp2;
 
 UPDATE temp_vitals cp 

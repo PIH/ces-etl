@@ -209,70 +209,81 @@ update salud_mental_encountero set next_appointment = date(obs_value_datetime_fr
 -- First thing is to get all medication obs name obs in order.
 
 select concept_from_mapping('PIH','1282') into @medName;
-SET @row_number=0;
 
 drop table if exists temp_mh_medication_name_obs;
 create temporary table temp_mh_medication_name_obs
+(enc_rank int)
 select encounter_id encounter_id_src,
        obs_id,
        obs_group_id,
        value_drug,
-       @row_number:=if(@encounter_id = encounter_id, @row_number + 1, 1) rank,
-       @encounter_id:=encounter_id encounter_id
+       date_created,
+       encounter_id
 from   temp_obs 
-where  concept_id = @medName -- AND person_id=51
-order by encounter_id, obs_group_id, date_created asc;
-create index temp_mh_medication_name_obs_idx1 on temp_mh_medication_name_obs(encounter_id, rank);
+where  concept_id = @medName; -- AND person_id=51
+
+-- enc_rank = 1 + the number of the encounter's medication name obs before it
+-- by obs_group_id (a missing group first), date_created, obs_id
+update temp_mh_medication_name_obs t
+set t.enc_rank =
+    (select count(*) from temp_obs c
+     where c.concept_id = @medName
+       and c.encounter_id = t.encounter_id
+       and (ifnull(c.obs_group_id, -1) < ifnull(t.obs_group_id, -1)
+            or (ifnull(c.obs_group_id, -1) = ifnull(t.obs_group_id, -1)
+                and (c.date_created < t.date_created
+                     or (c.date_created = t.date_created and c.obs_id < t.obs_id))))) + 1;
+create index temp_mh_medication_name_obs_idx1 on temp_mh_medication_name_obs(encounter_id, enc_rank);
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_1_obs_group_id = o.obs_group_id, e.medication_1_name = drugName(o.value_drug)
-where o.rank = 1;
+where o.enc_rank = 1;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_2_obs_group_id = o.obs_group_id, e.medication_2_name = drugName(o.value_drug)
-where o.rank = 2;
+where o.enc_rank = 2;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_3_obs_group_id = o.obs_group_id, e.medication_3_name = drugName(o.value_drug)
-where o.rank = 3;
+where o.enc_rank = 3;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_4_obs_group_id = o.obs_group_id, e.medication_4_name = drugName(o.value_drug)
-where o.rank = 4;
+where o.enc_rank = 4;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_5_obs_group_id = o.obs_group_id, e.medication_5_name = drugName(o.value_drug)
-where o.rank = 5;
+where o.enc_rank = 5;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_6_obs_group_id = o.obs_group_id, e.medication_6_name = drugName(o.value_drug)
-where o.rank = 6;
+where o.enc_rank = 6;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_7_obs_group_id = o.obs_group_id, e.medication_7_name = drugName(o.value_drug)
-where o.rank = 7;
+where o.enc_rank = 7;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_8_obs_group_id = o.obs_group_id, e.medication_8_name = drugName(o.value_drug)
-where o.rank = 8;
+where o.enc_rank = 8;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_9_obs_group_id = o.obs_group_id, e.medication_9_name = drugName(o.value_drug)
-where o.rank = 9;
+where o.enc_rank = 9;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
 set e.medication_10_obs_group_id = o.obs_group_id, e.medication_10_name = drugName(o.value_drug)
-where o.rank = 10;
+where o.enc_rank = 10;
 
 -- Once the medication names are established with the relevent groups, other group members can be added
 
