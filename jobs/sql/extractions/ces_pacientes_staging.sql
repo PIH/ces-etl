@@ -228,7 +228,7 @@ SET cp.municipilty = (
 	FROM person_address
 	WHERE voided=0
 	AND person_id = cp.patient_id
-	order by preferred desc, date_created desc limit 1
+	order by preferred desc, date_created desc, person_address_id desc limit 1
 );
 
 
@@ -238,7 +238,7 @@ SET cp.state = (
 	FROM person_address
 	WHERE voided=0
 	AND person_id = cp.patient_id
-	order by preferred desc, date_created desc limit 1
+	order by preferred desc, date_created desc, person_address_id desc limit 1
 );
 
 UPDATE ces_patients cp
@@ -247,7 +247,7 @@ SET cp.localidad = (
 	FROM person_address
 	WHERE voided=0
 	AND person_id = cp.patient_id
-	order by preferred desc, date_created desc limit 1
+	order by preferred desc, date_created desc, person_address_id desc limit 1
 );
 
 update ces_patients  
