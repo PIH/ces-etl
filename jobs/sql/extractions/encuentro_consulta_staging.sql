@@ -497,7 +497,7 @@ set primary_diagnosis = concept_name(o.value_coded,@locale);
 
 update temp_consult t
 set secondary_diagnosis = 
-(select GROUP_CONCAT(concept_name(o2.value_coded,@locale))
+(select GROUP_CONCAT(concept_name(o2.value_coded,@locale) ORDER BY o2.obs_id)
 from temp_obs o2 
 	where o2.encounter_id = t.encounter_id AND 
 	o2.concept_id = concept_from_mapping('PIH','3064') AND
