@@ -163,59 +163,76 @@ set admin_inxs = (select o.value_text from temp_medication_obs o
 	where o.obs_group_id = t.obs_group_id and o.concept_id = @admin_inxs
 	order by o.date_created desc, o.obs_id desc limit 1);
 
+-- one part-of-day obs per prescription, question and answer: the latest entered (P10)
+drop temporary table if exists temp_part_of_day;
+create temporary table temp_part_of_day
+select obs_group_id, concept_id, value_coded, max(obs_id) obs_id
+from temp_medication_obs
+where concept_id in (@part_of_day, @part_of_day2)
+group by obs_group_id, concept_id, value_coded;
+create index temp_part_of_day_i on temp_part_of_day(obs_group_id, concept_id, value_coded);
+
 update temp_medications t
-inner join temp_medication_obs o on o.obs_group_id = t.obs_group_id
-	and o.concept_id = @part_of_day
-	and o.value_coded = @morning
+inner join temp_part_of_day p on p.obs_group_id = t.obs_group_id
+	and p.concept_id = @part_of_day
+	and p.value_coded = @morning
+inner join obs o on o.obs_id = p.obs_id
 set dose1_morning = if(o.obs_id is null,null,1),
 	dose1_morning_text = o.comments;
 
 update temp_medications t
-inner join temp_medication_obs o on o.obs_group_id = t.obs_group_id
-	and o.concept_id = @part_of_day
-	and o.value_coded = @noon
+inner join temp_part_of_day p on p.obs_group_id = t.obs_group_id
+	and p.concept_id = @part_of_day
+	and p.value_coded = @noon
+inner join obs o on o.obs_id = p.obs_id
 set dose1_noon = if(o.obs_id is null,null,1),
 	dose1_noon_text = o.comments;
 
 update temp_medications t
-inner join temp_medication_obs o on o.obs_group_id = t.obs_group_id
-	and o.concept_id = @part_of_day
-	and o.value_coded = @afternoon
+inner join temp_part_of_day p on p.obs_group_id = t.obs_group_id
+	and p.concept_id = @part_of_day
+	and p.value_coded = @afternoon
+inner join obs o on o.obs_id = p.obs_id
 set dose1_afternoon = if(o.obs_id is null,null,1),
 	dose1_afternoon_text = o.comments;
 
 update temp_medications t
-inner join temp_medication_obs o on o.obs_group_id = t.obs_group_id
-	and o.concept_id = @part_of_day
-	and o.value_coded = @evening
+inner join temp_part_of_day p on p.obs_group_id = t.obs_group_id
+	and p.concept_id = @part_of_day
+	and p.value_coded = @evening
+inner join obs o on o.obs_id = p.obs_id
 set dose1_evening = if(o.obs_id is null,null,1),
 	dose1_evening_text = o.comments;
 
 update temp_medications t
-inner join temp_medication_obs o on o.obs_group_id = t.obs_group_id
-	and o.concept_id = @part_of_day2
-	and o.value_coded = @morning
+inner join temp_part_of_day p on p.obs_group_id = t.obs_group_id
+	and p.concept_id = @part_of_day2
+	and p.value_coded = @morning
+inner join obs o on o.obs_id = p.obs_id
 set dose2_morning = if(o.obs_id is null,null,1),
 	dose2_morning_text = o.comments;
 
 update temp_medications t
-inner join temp_medication_obs o on o.obs_group_id = t.obs_group_id
-	and o.concept_id = @part_of_day2
-	and o.value_coded = @noon
+inner join temp_part_of_day p on p.obs_group_id = t.obs_group_id
+	and p.concept_id = @part_of_day2
+	and p.value_coded = @noon
+inner join obs o on o.obs_id = p.obs_id
 set dose2_noon = if(o.obs_id is null,null,1),
 	dose2_noon_text = o.comments;
 
 update temp_medications t
-inner join temp_medication_obs o on o.obs_group_id = t.obs_group_id
-	and o.concept_id = @part_of_day2
-	and o.value_coded = @afternoon
+inner join temp_part_of_day p on p.obs_group_id = t.obs_group_id
+	and p.concept_id = @part_of_day2
+	and p.value_coded = @afternoon
+inner join obs o on o.obs_id = p.obs_id
 set dose2_afternoon = if(o.obs_id is null,null,1),
 	dose2_afternoon_text = o.comments;
 
 update temp_medications t
-inner join temp_medication_obs o on o.obs_group_id = t.obs_group_id
-	and o.concept_id = @part_of_day2
-	and o.value_coded = @evening
+inner join temp_part_of_day p on p.obs_group_id = t.obs_group_id
+	and p.concept_id = @part_of_day2
+	and p.value_coded = @evening
+inner join obs o on o.obs_id = p.obs_id
 set dose2_evening = if(o.obs_id is null,null,1),
 	dose2_evening_text = o.comments;
 
