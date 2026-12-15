@@ -177,17 +177,28 @@ and o.concept_id in (
 @cc);
 
 create index temp_obs_concept_id on temp_obs(encounter_id,concept_id);
+create index temp_obs_oi on temp_obs(obs_id);
+
+-- each column below: the encounter's latest entered obs (highest obs_id) of its concept (P10)
+drop temporary table if exists temp_obs_latest;
+create temporary table temp_obs_latest
+select encounter_id, concept_id, max(obs_id) obs_id
+from temp_obs
+group by encounter_id, concept_id;
+create index temp_obs_latest_ec on temp_obs_latest(encounter_id, concept_id);
    
 -- weight   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id =@weight
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @weight
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET weight = o.value_numeric;
 
 -- height   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @height
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @height
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET height = o.value_numeric;
 
 -- BMI
@@ -203,69 +214,80 @@ SET cp.bmi = round(tmp.bmi,1);
 
 -- temp   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @temp
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @temp
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET temperature = o.value_numeric;
 
 -- blood preasure   
 
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @sbp
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @sbp
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET systolic_bp = o.value_numeric;
 
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @dbp
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @dbp
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET diastolic_bp = o.value_numeric;
 
 -- o2_saturation   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @o2
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @o2
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET o2_saturation = o.value_numeric;
 
 -- fast   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @fast
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @fast
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET fasting = case when o.value_coded=1 then true else false end;
 
 -- glcouse   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @glcs
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @glcs
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET glucose = o.value_numeric;
 
 -- hr   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @hr
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @hr
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET heart_rate = o.value_numeric;
 
 -- respiratory_rate   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @rr
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @rr
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET respiratory_rate = o.value_numeric;
 
 -- PHQ2   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @phq2
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @phq2
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET phq2 = o.value_numeric;
 
 -- GAD2   
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @gad2
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @gad2
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET gad2 = o.value_numeric;
 
 -- chief_complaint   
 
 UPDATE temp_vitals t
-inner join temp_obs o ON t.encounter_id = o.encounter_id
-        AND o.concept_id = @cc 
+inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
+        AND l.concept_id = @cc
+inner join temp_obs o ON o.obs_id = l.obs_id
 SET chief_complaint = o.value_text;
 
 -- person UUID
