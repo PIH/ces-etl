@@ -86,38 +86,37 @@ SELECT concept_id INTO @walk_disability FROM concept WHERE uuid='122936AAAAAAAAA
 SELECT concept_id INTO @Indigenous FROM concept WHERE uuid='106bdbef-3d87-4349-86d0-70dacc9c1d7b';
 SELECT concept_id INTO @Immigrant FROM concept WHERE uuid='6f526898-070c-442b-8873-94806e19821a';
 
-select concept_from_mapping('PIH','1065') into @case_finding_value;
-select concept_from_mapping('PIH','1065') into @education_value;
-select concept_from_mapping('PIH','1065') into @disabilty_value;
-select concept_from_mapping('PIH','1065') into @indig_value;
-select concept_from_mapping('PIH','1065') into @imm_value;
+select concept_from_mapping('PIH','1065') into @yes;
+select concept_from_mapping('PIH','1066') into @no;
 
 drop table if exists patient_flag;
-CREATE table patient_flag AS 
+CREATE temporary table patient_flag AS 
 		SELECT person_id , 
 		max(CASE WHEN concept_id =@civil_status THEN concept_name(value_coded,'es')  ELSE NULL END ) civil_status,
 		max(CASE WHEN concept_id =@occupation THEN concept_name(value_coded,'es')   ELSE NULL END ) occupation,
-		max(CASE WHEN concept_id = @case_finding THEN (CASE WHEN value_coded=concept_from_mapping('PIH','1065') THEN TRUE WHEN value_coded=concept_from_mapping('PIH','1066') THEN FALSE END)  ELSE NULL END) case_finding,
+		max(CASE WHEN concept_id = @case_finding THEN (CASE WHEN value_coded=@yes THEN TRUE WHEN value_coded=@no THEN FALSE END)  ELSE NULL END) case_finding,
 		max(CASE WHEN concept_id =@education THEN 
-		              (CASE WHEN value_coded=concept_from_mapping('PIH','1065') THEN TRUE
-		              		WHEN value_coded=concept_from_mapping('PIH','1066') THEN FALSE END) 
+		              (CASE WHEN value_coded=@yes THEN TRUE
+		              		WHEN value_coded=@no THEN FALSE END) 
 		         else null end) as education,
 		max(CASE WHEN (concept_id =@disability  OR concept_id =@walk_disability) THEN  
-					(CASE WHEN value_coded=concept_from_mapping('PIH','1065') THEN TRUE  
-						  WHEN value_coded=concept_from_mapping('PIH','1066') THEN FALSE END)
+					(CASE WHEN value_coded=@yes THEN TRUE  
+						  WHEN value_coded=@no THEN FALSE END)
 		     else null end) as disability,
 		max(CASE WHEN concept_id =@Indigenous THEN 
-		       (CASE WHEN value_coded=concept_from_mapping('PIH','1065') THEN TRUE 
-		             WHEN value_coded=concept_from_mapping('PIH','1066') THEN FALSE END) 
+		       (CASE WHEN value_coded=@yes THEN TRUE 
+		             WHEN value_coded=@no THEN FALSE END) 
 		     ELSE NULL END) as  Indigenous,
 		max(CASE WHEN concept_id =@Immigrant THEN  
-		          (CASE WHEN value_coded=concept_from_mapping('PIH','1065') THEN TRUE 
-		          		WHEN value_coded=concept_from_mapping('PIH','1066') THEN FALSE END)  ELSE NULL END) as Immigrant
+		          (CASE WHEN value_coded=@yes THEN TRUE 
+		          		WHEN value_coded=@no THEN FALSE END)  ELSE NULL END) as Immigrant
 
 		FROM obs o 
 		WHERE -- person_id =33476 AND encounter_id =261665
 		encounter_id IN (SELECT encounter_id FROM reg_enc_details)
+		AND voided = 0
 		GROUP BY person_id;
+create index patient_flag_pi on patient_flag(person_id);
 
 
 SELECT concept_id INTO @height FROM concept WHERE uuid='3ce93cf2-26fe-102b-80cb-0017a47871b2';
