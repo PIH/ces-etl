@@ -120,38 +120,39 @@ CREATE table patient_flag AS
 SELECT concept_id INTO @height FROM concept WHERE uuid='3ce93cf2-26fe-102b-80cb-0017a47871b2';
 drop table if exists last_patient_height;
 CREATE temporary table last_patient_height AS 
-SELECT person_id , obs_id , value_numeric AS height  FROM obs o2 
-		WHERE obs_id IN (
+SELECT o2.person_id , o2.obs_id , o2.value_numeric AS height  FROM obs o2 
+		INNER JOIN (
 			SELECT max(obs_id) obs_id
 			FROM obs o 
-			WHERE-- person_id =33517 AND  
-			concept_id =@height AND NOT value_numeric IS NULL 
+			WHERE concept_id =@height AND NOT value_numeric IS NULL AND voided = 0
 			GROUP BY person_id 
-		);
+		) latest ON latest.obs_id = o2.obs_id;
+create index last_patient_height_pi on last_patient_height(person_id);
 	
 SELECT concept_id INTO @weight FROM concept WHERE uuid='3ce93b62-26fe-102b-80cb-0017a47871b2';
 drop table if exists last_patient_weight;
 CREATE temporary table last_patient_weight AS 
-SELECT person_id , obs_id , value_numeric AS weight   FROM obs o2 
-		WHERE obs_id IN (
+SELECT o2.person_id , o2.obs_id , o2.value_numeric AS weight   FROM obs o2 
+		INNER JOIN (
 			SELECT max(obs_id) obs_id
 			FROM obs o 
-			WHERE  concept_id =@weight AND NOT value_numeric IS NULL 
+			WHERE  concept_id =@weight AND NOT value_numeric IS NULL AND voided = 0
 			GROUP BY person_id 
-		);
+		) latest ON latest.obs_id = o2.obs_id;
+create index last_patient_weight_pi on last_patient_weight(person_id);
 	
 SELECT concept_id INTO @phq2 FROM concept WHERE uuid='29e259af-6db2-4a16-abd9-86c55e2b9036';
 SELECT concept_id INTO @gad2 FROM concept WHERE uuid='bb6c715b-0efb-4f18-97c4-6a12cba13374';
 drop table if exists last_patient_score;
 create temporary table last_patient_score AS 
-SELECT person_id , obs_id ,encounter_id,  value_numeric AS score   FROM obs o2 
-		WHERE obs_id IN (
+SELECT o2.person_id , o2.obs_id , o2.encounter_id,  o2.value_numeric AS score   FROM obs o2 
+		INNER JOIN (
 			SELECT max(obs_id) obs_id
 			FROM obs o 
-			WHERE  concept_id IN (@phq2,@gad2) -- AND NOT value_numeric IS NULL 
-			-- and person_id = 2295
+			WHERE  concept_id IN (@phq2,@gad2) AND voided = 0
 			GROUP BY person_id 
-		);
+		) latest ON latest.obs_id = o2.obs_id;
+create index last_patient_score_pi on last_patient_score(person_id);
 	
 CREATE OR REPLACE VIEW last_patient_score_date AS 
 SELECT person_id , obs_id , encounter_id  FROM obs o2 
