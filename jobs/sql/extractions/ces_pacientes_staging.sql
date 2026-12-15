@@ -340,21 +340,10 @@ SET cp.recent_bmi = round(tmp.bmi,2);
 -- ################## score value and date ###############################################################################
 
 UPDATE ces_patients cp
-SET cp.PHD_GAD_Score = (
-SELECT CASE WHEN score IS NOT NULL THEN TRUE ELSE FALSE END  
-FROM last_patient_score 
-WHERE person_id =cp.patient_id 
-);
-
-UPDATE ces_patients SET PHD_GAD_Score=FALSE  
-WHERE PHD_GAD_Score IS NULL;
-
-UPDATE ces_patients cp
-SET cp.PHD_GAD_DATE  = (
-SELECT  CAST(e.encounter_datetime AS date) encounter_datetime
-FROM last_patient_score le INNER JOIN encounter e ON le.person_id =e.patient_id AND le.encounter_id =e.encounter_id 
-WHERE person_id =cp.patient_id 
-);
+LEFT JOIN last_patient_score le ON le.person_id =cp.patient_id
+LEFT JOIN encounter e ON le.person_id =e.patient_id AND le.encounter_id =e.encounter_id
+SET cp.PHD_GAD_Score = CASE WHEN le.score IS NOT NULL THEN TRUE ELSE FALSE END,
+	cp.PHD_GAD_DATE = CAST(e.encounter_datetime AS date);
 
 
 
