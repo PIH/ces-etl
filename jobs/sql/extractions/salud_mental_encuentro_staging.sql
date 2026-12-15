@@ -412,9 +412,39 @@ where o.value_coded in (@grief);
 update salud_mental_encountero set diagnosis = obs_value_coded_list_from_temp(encounter_id, 'PIH', '3064', 'es');
 update salud_mental_encountero set diagnosis_en = obs_value_coded_list_from_temp(encounter_id, 'PIH', '3064', 'en');
 
-update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id
-set e.primary_diagnosis = value_coded_name(o.obs_id, 'en')
-where o.concept_id = concept_from_mapping('PIH', '3064');
+-- primary diagnosis: as in encuentro_consulta, the diagnosis in the group marked primary (PIH 7537 = PIH 7534),
+-- else the latest entered diagnosis of the encounter (highest obs_id)
+set @dx = concept_from_mapping('PIH', '3064');
+set @dx_order = concept_from_mapping('PIH', '7537');
+set @primary_dx = concept_from_mapping('PIH', '7534');
+
+drop temporary table if exists temp_primary_dx_group;
+create temporary table temp_primary_dx_group
+select obs_group_id from temp_obs
+where concept_id = @dx_order and value_coded = @primary_dx and obs_group_id is not null;
+create index temp_primary_dx_group_g on temp_primary_dx_group(obs_group_id);
+
+drop temporary table if exists temp_marked_primary_dx;
+create temporary table temp_marked_primary_dx
+select o.encounter_id, max(o.obs_id) obs_id
+from temp_obs o
+inner join temp_primary_dx_group g on g.obs_group_id = o.obs_group_id
+where o.concept_id = @dx
+group by o.encounter_id;
+create index temp_marked_primary_dx_e on temp_marked_primary_dx(encounter_id);
+
+drop temporary table if exists temp_latest_dx;
+create temporary table temp_latest_dx
+select encounter_id, max(obs_id) obs_id
+from temp_obs
+where concept_id = @dx
+group by encounter_id;
+create index temp_latest_dx_e on temp_latest_dx(encounter_id);
+
+update salud_mental_encountero e
+inner join temp_latest_dx l on l.encounter_id = e.encounter_id
+left join temp_marked_primary_dx m on m.encounter_id = e.encounter_id
+set e.primary_diagnosis = value_coded_name(coalesce(m.obs_id, l.obs_id), 'en');
 
 -- --------------------------------------- Final Select -----------------------------------------------------------------------------------------------------------------------------------------
 SELECT
