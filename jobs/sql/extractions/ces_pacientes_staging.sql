@@ -162,12 +162,20 @@ drop view if exists first_enc;
 drop table if exists first_enc_details;
 
 -- ################################# Insert patients data ##############################################################
+-- the identifier patient_identifier() would return: preferred, then latest created
 INSERT INTO ces_patients (patient_id,emr_id)
-SELECT DISTINCT p.patient_id, pid.identifier 
-FROM patient p INNER JOIN patient_identifier pid ON p.patient_id =pid.patient_id
-and pid.identifier_type = @identifier_type
-and pid.voided=0
-GROUP BY patient_id;
+SELECT p.patient_id, 
+	(SELECT pid.identifier FROM patient_identifier pid
+	 WHERE pid.patient_id =p.patient_id
+	 and pid.identifier_type = @identifier_type
+	 and pid.voided=0
+	 ORDER BY pid.preferred desc, pid.date_created desc, pid.patient_identifier_id desc LIMIT 1)
+FROM patient p INNER JOIN (
+	SELECT DISTINCT patient_id FROM patient_identifier
+	WHERE identifier_type = @identifier_type
+	and voided=0
+) x ON x.patient_id =p.patient_id
+WHERE p.voided = 0;
 
 create index ces_patients_vi on ces_patients(patient_id);
 
