@@ -26,7 +26,6 @@ CREATE TEMPORARY TABLE temp_diagnoses
 
 insert into temp_diagnoses (
 	patient_id,
-	emr_id,
 	encounter_id,
 	obs_id,
 	obs_uuid,
@@ -34,7 +33,6 @@ insert into temp_diagnoses (
 )
 select 
 	o.person_id,
-	patient_identifier(o.person_id,'506add39-794f-11e8-9bcd-74e5f916c5ec'),
 	o.encounter_id,
 	o.obs_id,
 	o.uuid,
@@ -46,6 +44,18 @@ AND o.voided = 0
 
 create index temp_diagnoses_e on temp_diagnoses(encounter_id);
 create index temp_diagnoses_p on temp_diagnoses(patient_id);
+
+-- emr_id, once per patient
+DROP TEMPORARY TABLE IF EXISTS temp_identifiers;
+CREATE TEMPORARY TABLE temp_identifiers (patient_id int(11), emr_id varchar(50));
+insert into temp_identifiers (patient_id)
+select distinct patient_id from temp_diagnoses;
+create index temp_identifiers_p on temp_identifiers(patient_id);
+update temp_identifiers set emr_id = patient_identifier(patient_id,'506add39-794f-11e8-9bcd-74e5f916c5ec');
+
+update temp_diagnoses t
+inner join temp_identifiers ti on ti.patient_id = t.patient_id
+set t.emr_id = ti.emr_id;
 
 -- encounter level information
 DROP TEMPORARY TABLE IF EXISTS temp_dx_encounter;
