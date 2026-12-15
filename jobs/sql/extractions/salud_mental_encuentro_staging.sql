@@ -140,7 +140,17 @@ create index salud_mental_encountero_ci1 on salud_mental_encountero(encounter_id
 create index salud_mental_encountero_ci2 on salud_mental_encountero(patient_id);
 create index salud_mental_encountero_ci3 on salud_mental_encountero(data_entry_user_id);
 
-update salud_mental_encountero set emr_id = patient_identifier(patient_id, '506add39-794f-11e8-9bcd-74e5f916c5ec');
+-- emr_id, once per patient
+drop temporary table if exists temp_identifiers;
+create temporary table temp_identifiers (patient_id int(11), emr_id varchar(50));
+insert into temp_identifiers (patient_id)
+select distinct patient_id from salud_mental_encountero;
+create index temp_identifiers_p on temp_identifiers(patient_id);
+update temp_identifiers set emr_id = patient_identifier(patient_id, '506add39-794f-11e8-9bcd-74e5f916c5ec');
+
+update salud_mental_encountero e
+inner join temp_identifiers ti on ti.patient_id = e.patient_id
+set e.emr_id = ti.emr_id;
 update salud_mental_encountero set location = encounter_location_name(encounter_id);
 update salud_mental_encountero set age = age_at_enc(patient_id, encounter_id);
 update salud_mental_encountero set data_entry_person = username(data_entry_user_id);
