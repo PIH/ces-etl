@@ -47,14 +47,17 @@ update programas t
 inner join person p on p.person_id = t.patient_id
 set t.person_uuid = p.uuid;
 
+-- emr_id, once per patient: preferred, then latest created (patient_identifier())
+drop temporary table if exists temp_identifiers;
+create temporary table temp_identifiers (patient_id int(11), emr_id varchar(50));
+insert into temp_identifiers (patient_id)
+select distinct patient_id from programas;
+create index temp_identifiers_p on temp_identifiers(patient_id);
+update temp_identifiers set emr_id = patient_identifier(patient_id,'506add39-794f-11e8-9bcd-74e5f916c5ec');
+
 update programas t 
-set emr_id = (
-select distinct identifier
-from patient_identifier 
-where identifier_type = @identifier_type
-and voided = 0
-and patient_id = t.patient_id
-and preferred=1);
+inner join temp_identifiers ti on ti.patient_id = t.patient_id
+set t.emr_id = ti.emr_id;
 
 
 set @hearts_1 = concept_from_mapping('PIH','13705');
