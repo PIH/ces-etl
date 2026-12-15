@@ -45,13 +45,7 @@ INSERT INTO temp_identifiers(patient_id)
 select distinct patient_id from temp_visits;
 
 update temp_identifiers t 
-set emr_id = (
-select distinct identifier
-from patient_identifier 
-where identifier_type = @identifier_type
-and voided = 0
-and patient_id = t.patient_id
-and preferred=1);
+set emr_id = patient_identifier(patient_id,'506add39-794f-11e8-9bcd-74e5f916c5ec');
 
 CREATE INDEX temp_identifiers_p ON temp_identifiers (patient_id);
 
