@@ -246,6 +246,7 @@ create index to_ci2 on temp_obs(encounter_id, value_coded);
 create index to_ci3 on temp_obs(encounter_id, concept_id,value_coded);
 create index to_ci4 on temp_obs(obs_group_id, concept_id,value_coded);
 create index to_ci5 on temp_obs(person_id, concept_id,value_coded);
+create index to_ci6 on temp_obs(obs_id);
 
 update temp_consult t
 inner join visit v on v.visit_id = t.visit_id and v.voided = 0
@@ -303,53 +304,86 @@ inner join patient_program pp on pp.patient_id  = t.patient_id
 	and pp.program_id = @malnutritionProgId 
 set malnutrition = if(pp.patient_program_id is null, 0,1);
 
--- asthma symptoms
+-- obs columns below: the encounter's latest entered obs (highest obs_id) of the question (P10)
+drop temporary table if exists temp_obs_latest;
+create temporary table temp_obs_latest
+select encounter_id, concept_id, max(obs_id) obs_id
+from temp_obs
+group by encounter_id, concept_id;
+create index temp_obs_latest_ec on temp_obs_latest(encounter_id, concept_id);
+
+-- asthma symptoms: the latest entered obs answered with the symptom
+drop temporary table if exists temp_asthma_waking;
+create temporary table temp_asthma_waking
+select encounter_id, max(obs_id) obs_id
+from temp_obs
+where value_coded = concept_from_mapping('PIH','11731')
+group by encounter_id;
+create index temp_asthma_waking_e on temp_asthma_waking(encounter_id);
+
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.value_coded = concept_from_mapping('PIH','11731') 
+inner join temp_asthma_waking l on l.encounter_id = t.encounter_id
+inner join temp_obs o on o.obs_id = l.obs_id
 set asthma_waking = if(o.concept_id = @symptom_present,1,if(o.concept_id = @symptom_absent,0,null));
 
 -- this cough question is captured by either of these concepts but not both, 
 -- depending on whether the patient is <5 yrs or older
 set @cough_under5 = concept_from_mapping('PIH','11803');
 set @cough_over5 = concept_from_mapping('PIH','11804');
+-- the latest entered of the two
+drop temporary table if exists temp_cough;
+create temporary table temp_cough
+select encounter_id, max(obs_id) obs_id
+from temp_obs
+where concept_id in (@cough_under5, @cough_over5)
+group by encounter_id;
+create index temp_cough_e on temp_cough(encounter_id);
+
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and 
-	o.concept_id in (@cough_under5, @cough_over5)
+inner join temp_cough l on l.encounter_id = t.encounter_id
+inner join temp_obs o on o.obs_id = l.obs_id
 set asthma_cough = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','11724') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','11724')
+inner join temp_obs o on o.obs_id = l.obs_id
 set asthma_medicate = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','11925') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','11925')
+inner join temp_obs o on o.obs_id = l.obs_id
 set asthma_activity = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 -- diabetes symptoms
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','887')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','887')
+inner join temp_obs o on o.obs_id = l.obs_id
 set glucose = o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','7460')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','7460')
+inner join temp_obs o on o.obs_id = l.obs_id
 set hba1c = o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','10542')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','10542')
+inner join temp_obs o on o.obs_id = l.obs_id
 set abdominal_circumference = o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','849')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','849')
+inner join temp_obs o on o.obs_id = l.obs_id
 set proteinuria_diabetes = o.value_numeric;
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id
-	and concept_id = concept_from_mapping('PIH','6689') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','6689')
+inner join temp_obs o on o.obs_id = l.obs_id
 set t.fasting = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null)); 
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','11732')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','11732')
+inner join temp_obs o on o.obs_id = l.obs_id
 set foot_exam = concept_name(o.value_coded,@locale);
 
 update temp_consult t 
@@ -359,24 +393,29 @@ inner join temp_obs o on o.encounter_id = t.encounter_id
 set t.hypoglycemia_symptoms = if(o.obs_id is null, 0,1);
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','1552')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','1552')
+inner join temp_obs o on o.obs_id = l.obs_id
 set alcohol = concept_name(o.value_coded,@locale);
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','2545')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','2545')
+inner join temp_obs o on o.obs_id = l.obs_id
 set tobacco = concept_name(o.value_coded,@locale);
 
 -- hypertension fields
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','1006')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','1006')
+inner join temp_obs o on o.obs_id = l.obs_id
 set total_cholesterol =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','1007')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','1007')
+inner join temp_obs o on o.obs_id = l.obs_id
 set hdl =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','1008')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','1008')
+inner join temp_obs o on o.obs_id = l.obs_id
 set ldl =o.value_numeric;
 
 -- hearts fields
@@ -387,45 +426,55 @@ inner join patient_program pp on pp.patient_id  = t.patient_id
 set hearts = if(pp.patient_program_id is null, 0,1);
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13705') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13705')
+inner join temp_obs o on o.obs_id = l.obs_id
 set hearts_change_treatment = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null)); 
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13703')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13703')
+inner join temp_obs o on o.obs_id = l.obs_id
 set hearts_cardiovascular_risk =o.value_numeric;
 
 -- epilepsy fields
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','6798')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','6798')
+inner join temp_obs o on o.obs_id = l.obs_id
 set epilepsy_attacks_before =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','6797')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','6797')
+inner join temp_obs o on o.obs_id = l.obs_id
 set epilepsy_attacks_last_4weeks =o.value_numeric;
 
 -- prenatal care
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13732') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13732')
+inner join temp_obs o on o.obs_id = l.obs_id
 set planned_pregnancy = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13730') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13730')
+inner join temp_obs o on o.obs_id = l.obs_id
 set unplanned_cause_contraceptive_failure = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','11049') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','11049')
+inner join temp_obs o on o.obs_id = l.obs_id
 set unplanned_cause_violence = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13732') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13732')
+inner join temp_obs o on o.obs_id = l.obs_id
 set planned_pregnancy = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13731') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13731')
+inner join temp_obs o on o.obs_id = l.obs_id
 set pregnancy_wanted = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','968')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','968')
+inner join temp_obs o on o.obs_id = l.obs_id
 set lmp =o.value_datetime;
 
 update temp_consult t 
@@ -435,47 +484,58 @@ update temp_consult t
 set gestational_age = DATEDIFF(encounter_date,lmp)/7; 
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','5624')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','5624')
+inner join temp_obs o on o.obs_id = l.obs_id
 set pregnancies =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','1053')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','1053')
+inner join temp_obs o on o.obs_id = l.obs_id
 set births =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','7011')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','7011')
+inner join temp_obs o on o.obs_id = l.obs_id
 set cesarians =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13733')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13733')
+inner join temp_obs o on o.obs_id = l.obs_id
 set miscarriages =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13734')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13734')
+inner join temp_obs o on o.obs_id = l.obs_id
 set stillbirths =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','7018')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','7018')
+inner join temp_obs o on o.obs_id = l.obs_id
 set ultrasound_report =o.value_text;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','1040')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','1040')
+inner join temp_obs o on o.obs_id = l.obs_id
 set hiv_test_prenatal = concept_name(o.value_coded,@locale);
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','299')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','299')
+inner join temp_obs o on o.obs_id = l.obs_id
 set vdrl_test = concept_name(o.value_coded,@locale);
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','21')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','21')
+inner join temp_obs o on o.obs_id = l.obs_id
 set hemoglobin =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','849')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','849')
+inner join temp_obs o on o.obs_id = l.obs_id
 set proteinuria_prenatal =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','300')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','300')
+inner join temp_obs o on o.obs_id = l.obs_id
 set blood_type = concept_name(o.value_coded,@locale);
 
 update temp_consult t 
@@ -485,46 +545,56 @@ inner join temp_obs o on o.encounter_id = t.encounter_id
 set t.vaccine_dtp = if(o.obs_id is null, 0,1);
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','12051')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','12051')
+inner join temp_obs o on o.obs_id = l.obs_id
 set glucose_tolerance_curve = concept_name(o.value_coded,@locale);
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','11968')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','11968')
+inner join temp_obs o on o.obs_id = l.obs_id
 set delivery_plan =o.value_text;
 
 -- mental health
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','11586')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','11586')
+inner join temp_obs o on o.obs_id = l.obs_id
 set phq9 =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','11733')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','11733')
+inner join temp_obs o on o.obs_id = l.obs_id
 set gad7 =o.value_numeric;
 
 -- physical exam
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','1336')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','1336')
+inner join temp_obs o on o.obs_id = l.obs_id
 set physical_exam =o.value_text;
 
 -- infectious disease
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13519') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13519')
+inner join temp_obs o on o.obs_id = l.obs_id
 set tb_suspected = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','3046')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','3046')
+inner join temp_obs o on o.obs_id = l.obs_id
 set tb_test = concept_name(o.value_coded,@locale);
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13518') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13518')
+inner join temp_obs o on o.obs_id = l.obs_id
 set hiv_suspected = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','2169')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','2169')
+inner join temp_obs o on o.obs_id = l.obs_id
 set hiv_test = concept_name(o.value_coded,@locale);
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13520') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','13520')
+inner join temp_obs o on o.obs_id = l.obs_id
 set covid_suspected = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 set @covid_test_1 = concept_from_mapping('PIH','12824');
@@ -546,11 +616,13 @@ set covid_test = concept_name(o.value_coded,@locale);
 	
 	-- analysis section
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','1364')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','1364')
+inner join temp_obs o on o.obs_id = l.obs_id
 set analysis =o.value_text;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','10534')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','10534')
+inner join temp_obs o on o.obs_id = l.obs_id
 set clinical_indication =o.value_text;
 
 set @dx = concept_from_mapping('PIH','3064');
@@ -571,8 +643,18 @@ update temp_consult t
 inner join temp_primary_dx_group g on g.encounter_id = t.encounter_id
 set primary_dx_obs_group_id = g.obs_group_id;
 
+-- group members: the group's latest entered obs (highest obs_id) of the question (P10)
+drop temporary table if exists temp_obs_group_latest;
+create temporary table temp_obs_group_latest
+select obs_group_id, concept_id, max(obs_id) obs_id
+from temp_obs
+where obs_group_id is not null
+group by obs_group_id, concept_id;
+create index temp_obs_group_latest_gc on temp_obs_group_latest(obs_group_id, concept_id);
+
 update temp_consult t
-inner join temp_obs o on o.obs_group_id = primary_dx_obs_group_id and o.concept_id = concept_from_mapping('PIH','3064')
+inner join temp_obs_group_latest l on l.obs_group_id = t.primary_dx_obs_group_id and l.concept_id = concept_from_mapping('PIH','3064')
+inner join temp_obs o on o.obs_id = l.obs_id
 set primary_diagnosis = concept_name(o.value_coded,@locale);
 
 update temp_consult t
@@ -585,32 +667,39 @@ from temp_obs o2
 );
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','5096')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','5096')
+inner join temp_obs o on o.obs_id = l.obs_id
 set next_visit_date =o.value_datetime;
 
 -- obstetric
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','14068')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','14068')
+inner join temp_obs o on o.obs_id = l.obs_id
 set ultrasound_type = concept_name(o.value_coded,@locale);
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','14085')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','14085')
+inner join temp_obs o on o.obs_id = l.obs_id
 set ultrasound_measurement_used = concept_name(o.value_coded,@locale);
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','14086')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','14086')
+inner join temp_obs o on o.obs_id = l.obs_id
 set ultrasound_gestational_age =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','14084')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','14084')
+inner join temp_obs o on o.obs_id = l.obs_id
 set fetal_weight =o.value_numeric;
 
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','5596')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','5596')
+inner join temp_obs o on o.obs_id = l.obs_id
 set delivery_date_ultrasound =o.value_datetime;
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','14091') 
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','14091')
+inner join temp_obs o on o.obs_id = l.obs_id
 set diagnosis_change_ultrasound = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 -- medication columns
@@ -670,38 +759,38 @@ inner join temp_obs o on o.encounter_id = t.encounter_id AND
 set implant = if(o.obs_id is null,0,1);	
 
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id AND 
-	o.concept_id = concept_from_mapping('PIH','12265')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','12265')
+inner join temp_obs o on o.obs_id = l.obs_id
 set prueba_sifilis = CASE WHEN value_coded=concept_from_mapping('PIH',703) THEN 'positivo' 
 						  WHEN value_coded=concept_from_mapping('PIH',664) THEN 'negativo'
 						 ELSE NULL END;	
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id AND 
-	o.concept_id = concept_from_mapping('PIH','7451')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','7451')
+inner join temp_obs o on o.obs_id = l.obs_id
 set prueba_hepb = CASE WHEN value_coded=concept_from_mapping('PIH',703) THEN 'positivo' 
 						  WHEN value_coded=concept_from_mapping('PIH',664) THEN 'negativo'
 						 ELSE NULL END;	
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id AND 
-	o.concept_id = concept_from_mapping('PIH','12335')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','12335')
+inner join temp_obs o on o.obs_id = l.obs_id
 set prueba_clamidia = CASE WHEN value_coded=concept_from_mapping('PIH',703) THEN 'positivo' 
 						  WHEN value_coded=concept_from_mapping('PIH',664) THEN 'negativo'
 						 ELSE NULL END;							
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id AND 
-	o.concept_id = concept_from_mapping('PIH','12334')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','12334')
+inner join temp_obs o on o.obs_id = l.obs_id
 set prueba_gonorrea = CASE WHEN value_coded=concept_from_mapping('PIH',703) THEN 'positivo' 
 						  WHEN value_coded=concept_from_mapping('PIH',664) THEN 'negativo'
 						 ELSE NULL END;	
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id AND 
-	o.concept_id = concept_from_mapping('PIH','7452')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','7452')
+inner join temp_obs o on o.obs_id = l.obs_id
 set prueba_hepc = CASE WHEN value_coded=concept_from_mapping('PIH',703) THEN 'positivo' 
 						  WHEN value_coded=concept_from_mapping('PIH',664) THEN 'negativo'
 						 ELSE NULL END;	
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id AND 
-	o.concept_id = concept_from_mapping('PIH','7018')
+inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id = concept_from_mapping('PIH','7018')
+inner join temp_obs o on o.obs_id = l.obs_id
 set comentario_ultrasonido = value_text;								
 	
 select drug_id into @ssa_norelgestromina from drug  where uuid = '953f26a9-56a3-472e-9e16-68785aec6076';
@@ -956,17 +1045,26 @@ set t.grief =1;
 -- mh program outcome
 set @program = concept_from_mapping('PIH','13177');
 set @mh = concept_from_mapping('PIH','11574');
+-- the latest entered MH program group (highest obs_group_id)
+drop temporary table if exists temp_mh_program_group;
+create temporary table temp_mh_program_group
+select encounter_id, max(obs_group_id) obs_group_id
+from temp_obs
+where concept_id = @program 
+	and value_coded = @mh
+group by encounter_id;
+create index temp_mh_program_group_e on temp_mh_program_group(encounter_id);
+
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id
-	and o.concept_id = @program 
-	and o.value_coded = @mh
-set mh_program_outcome_group_obs_id = obs_group_id;
+inner join temp_mh_program_group g on g.encounter_id = t.encounter_id
+set mh_program_outcome_group_obs_id = g.obs_group_id;
 
 set @program_outcome = concept_from_mapping('PIH','14310');
 
 update temp_consult t
-inner join temp_obs o on o.obs_group_id = mh_program_outcome_group_obs_id
-	and o.concept_id = @program_outcome 
+inner join temp_obs_group_latest l on l.obs_group_id = t.mh_program_outcome_group_obs_id
+	and l.concept_id = @program_outcome 
+inner join temp_obs o on o.obs_id = l.obs_id
 set	mh_program_outcome = concept_name(o.value_coded, @locale);
 
 -- lab tests ordered 
