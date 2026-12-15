@@ -235,54 +235,66 @@ set t.enc_rank =
                      or (c.date_created = t.date_created and c.obs_id < t.obs_id))))) + 1;
 create index temp_mh_medication_name_obs_idx1 on temp_mh_medication_name_obs(encounter_id, enc_rank);
 
+-- drug names by a join on drug_id: drugName() compares drug_id with a varchar, which can't use the primary key
+
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_1_obs_group_id = o.obs_group_id, e.medication_1_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_1_obs_group_id = o.obs_group_id, e.medication_1_name = d.name
 where o.enc_rank = 1;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_2_obs_group_id = o.obs_group_id, e.medication_2_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_2_obs_group_id = o.obs_group_id, e.medication_2_name = d.name
 where o.enc_rank = 2;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_3_obs_group_id = o.obs_group_id, e.medication_3_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_3_obs_group_id = o.obs_group_id, e.medication_3_name = d.name
 where o.enc_rank = 3;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_4_obs_group_id = o.obs_group_id, e.medication_4_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_4_obs_group_id = o.obs_group_id, e.medication_4_name = d.name
 where o.enc_rank = 4;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_5_obs_group_id = o.obs_group_id, e.medication_5_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_5_obs_group_id = o.obs_group_id, e.medication_5_name = d.name
 where o.enc_rank = 5;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_6_obs_group_id = o.obs_group_id, e.medication_6_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_6_obs_group_id = o.obs_group_id, e.medication_6_name = d.name
 where o.enc_rank = 6;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_7_obs_group_id = o.obs_group_id, e.medication_7_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_7_obs_group_id = o.obs_group_id, e.medication_7_name = d.name
 where o.enc_rank = 7;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_8_obs_group_id = o.obs_group_id, e.medication_8_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_8_obs_group_id = o.obs_group_id, e.medication_8_name = d.name
 where o.enc_rank = 8;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_9_obs_group_id = o.obs_group_id, e.medication_9_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_9_obs_group_id = o.obs_group_id, e.medication_9_name = d.name
 where o.enc_rank = 9;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_10_obs_group_id = o.obs_group_id, e.medication_10_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_10_obs_group_id = o.obs_group_id, e.medication_10_name = d.name
 where o.enc_rank = 10;
 
 -- Once the medication names are established with the relevent groups, other group members can be added
