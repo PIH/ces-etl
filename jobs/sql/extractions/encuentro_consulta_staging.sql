@@ -556,11 +556,20 @@ set clinical_indication =o.value_text;
 set @dx = concept_from_mapping('PIH','3064');
 update temp_consult t set diagnoses = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @dx, @locale);
 
+-- one primary diagnosis group per encounter: the latest entered (highest obs_group_id)
+set @dx_order = concept_from_mapping('PIH','7537');
+set @primary_dx = concept_from_mapping('PIH','7534');
+drop temporary table if exists temp_primary_dx_group;
+create temporary table temp_primary_dx_group
+select encounter_id, max(obs_group_id) obs_group_id
+from temp_obs
+where concept_id = @dx_order and value_coded = @primary_dx and obs_group_id is not null
+group by encounter_id;
+create index temp_primary_dx_group_e on temp_primary_dx_group(encounter_id);
+
 update temp_consult t 
-inner join temp_obs o on o.encounter_id = t.encounter_id AND 
-	o.concept_id = concept_from_mapping('PIH','7537') AND 
-	o.value_coded = concept_from_mapping('PIH','7534')
-set primary_dx_obs_group_id = o.obs_group_id;
+inner join temp_primary_dx_group g on g.encounter_id = t.encounter_id
+set primary_dx_obs_group_id = g.obs_group_id;
 
 update temp_consult t
 inner join temp_obs o on o.obs_group_id = primary_dx_obs_group_id and o.concept_id = concept_from_mapping('PIH','3064')
