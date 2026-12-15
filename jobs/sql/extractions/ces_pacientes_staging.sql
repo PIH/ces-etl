@@ -92,8 +92,8 @@ select concept_from_mapping('PIH','1066') into @no;
 drop table if exists patient_flag;
 CREATE temporary table patient_flag AS 
 		SELECT person_id , 
-		max(CASE WHEN concept_id =@civil_status THEN concept_name(value_coded,'es')  ELSE NULL END ) civil_status,
-		max(CASE WHEN concept_id =@occupation THEN concept_name(value_coded,'es')   ELSE NULL END ) occupation,
+		CAST(NULL AS CHAR(255)) civil_status,
+		CAST(NULL AS CHAR(255)) occupation,
 		max(CASE WHEN concept_id = @case_finding THEN (CASE WHEN value_coded=@yes THEN TRUE WHEN value_coded=@no THEN FALSE END)  ELSE NULL END) case_finding,
 		max(CASE WHEN concept_id =@education THEN 
 		              (CASE WHEN value_coded=@yes THEN TRUE
@@ -117,6 +117,27 @@ CREATE temporary table patient_flag AS
 		AND voided = 0
 		GROUP BY person_id;
 create index patient_flag_pi on patient_flag(person_id);
+
+-- civil status and occupation: the latest entered answer (highest obs_id)
+drop temporary table if exists temp_flag_latest;
+create temporary table temp_flag_latest
+SELECT person_id, concept_id, max(obs_id) obs_id
+FROM obs
+WHERE encounter_id IN (SELECT encounter_id FROM reg_enc_details)
+AND voided = 0
+AND concept_id IN (@civil_status, @occupation)
+GROUP BY person_id, concept_id;
+create index temp_flag_latest_pc on temp_flag_latest(person_id, concept_id);
+
+UPDATE patient_flag f
+INNER JOIN temp_flag_latest l ON l.person_id = f.person_id AND l.concept_id = @civil_status
+INNER JOIN obs o ON o.obs_id = l.obs_id
+SET f.civil_status = concept_name(o.value_coded,'es');
+
+UPDATE patient_flag f
+INNER JOIN temp_flag_latest l ON l.person_id = f.person_id AND l.concept_id = @occupation
+INNER JOIN obs o ON o.obs_id = l.obs_id
+SET f.occupation = concept_name(o.value_coded,'es');
 
 
 SELECT concept_id INTO @height FROM concept WHERE uuid='3ce93cf2-26fe-102b-80cb-0017a47871b2';
