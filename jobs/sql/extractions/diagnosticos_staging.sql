@@ -104,14 +104,25 @@ where o.voided = 0;
 
 create index temp_obs_concept_id on temp_obs(concept_id);
 create index temp_obs_ci1 on temp_obs(obs_group_id, concept_id);
+create index temp_obs_oi on temp_obs(obs_id);
+
+-- coded and non-coded diagnosis: the latest entered obs (highest obs_id) of the group (P10)
+drop temporary table if exists temp_obs_latest;
+create temporary table temp_obs_latest
+select obs_group_id, concept_id, max(obs_id) obs_id
+from temp_obs
+group by obs_group_id, concept_id;
+create index temp_obs_latest_gc on temp_obs_latest(obs_group_id, concept_id);
        
  update temp_diagnoses t
- inner join temp_obs o on o.obs_group_id = t.obs_id and o.concept_id = concept_from_mapping('PIH','DIAGNOSIS')
+ inner join temp_obs_latest l on l.obs_group_id = t.obs_id and l.concept_id = concept_from_mapping('PIH','DIAGNOSIS')
+ inner join temp_obs o on o.obs_id = l.obs_id
  set coded_diagnosis = concept_name(o.value_coded,@locale),
 	coded_dx_concept_id = o.value_coded;
 
  update temp_diagnoses t
- inner join temp_obs o on o.obs_group_id = t.obs_id and o.concept_id = concept_from_mapping('PIH','Diagnosis or problem, non-coded')
+ inner join temp_obs_latest l on l.obs_group_id = t.obs_id and l.concept_id = concept_from_mapping('PIH','Diagnosis or problem, non-coded')
+ inner join temp_obs o on o.obs_id = l.obs_id
  set non_coded_diagnosis = o.value_text,
 	coded_diagnosis = 'Diagnóstico sin codificación';
 
