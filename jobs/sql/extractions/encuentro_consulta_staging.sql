@@ -189,6 +189,7 @@ create index to_ci1 on temp_obs(encounter_id, concept_id);
 create index to_ci2 on temp_obs(encounter_id, value_coded);
 create index to_ci3 on temp_obs(encounter_id, concept_id,value_coded);
 create index to_ci4 on temp_obs(obs_group_id, concept_id,value_coded);
+create index to_ci5 on temp_obs(person_id, concept_id,value_coded);
 
 update temp_consult set visit_date = visit_date(encounter_id);
 
