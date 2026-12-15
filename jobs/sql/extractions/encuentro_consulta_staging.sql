@@ -23,6 +23,7 @@ encounter_date                        datetime,
 encounter_location                    varchar(255),  
 date_entered                          datetime,      
 user_entered                          varchar(255),  
+creator                               int(11),       
 date_changed                          datetime,      
 provider                              varchar(255),  
 visit_id                              int(11),       
@@ -157,9 +158,12 @@ index_asc                             int(11),
 index_desc                            int(11)        
 );
 
-INSERT INTO temp_consult(patient_id, emr_id,encounter_id, encounter_uuid, encounter_date, date_entered,date_changed, user_entered, encounter_location, encounter_type, visit_id)
-SELECT patient_id, patient_identifier(patient_id,'506add39-794f-11e8-9bcd-74e5f916c5ec'), encounter_id,  uuid, encounter_datetime, date_created, date_changed ,person_name_of_user(creator), location_name(location_id), encounter_type_name_from_id(encounter_type), visit_id
-FROM encounter  WHERE voided = 0 AND encounter_type IN (@consultEncTypeId)
+INSERT INTO temp_consult(patient_id, encounter_id, encounter_uuid, encounter_date, date_entered,date_changed, creator, encounter_location, encounter_type, visit_id)
+SELECT e.patient_id, e.encounter_id,  e.uuid, e.encounter_datetime, e.date_created, e.date_changed, e.creator, l.name, et.name, e.visit_id
+FROM encounter e
+LEFT JOIN location l ON l.location_id = e.location_id
+LEFT JOIN encounter_type et ON et.encounter_type_id = e.encounter_type
+WHERE e.voided = 0 AND e.encounter_type IN (@consultEncTypeId)
 ;
 
 create index tc_ci1 on temp_consult(patient_id);
@@ -168,13 +172,65 @@ create index tc_ci3 on temp_consult(patient_id, encounter_id);
 
 update temp_consult t
 inner join person p on p.person_id = t.patient_id
-set t.person_uuid = p.uuid ;
+set t.person_uuid = p.uuid,
+	t.age_at_encounter = TIMESTAMPDIFF(YEAR, p.birthdate, t.encounter_date);
 
-update temp_consult set age_at_encounter = age_at_enc(patient_id, encounter_id);
-
+-- emr_id and user entered, looked up once per patient and per user (P6)
+drop temporary table if exists temp_identifiers;
+create temporary table temp_identifiers (patient_id int(11), emr_id varchar(50));
+insert into temp_identifiers (patient_id)
+select distinct patient_id from temp_consult;
+create index temp_identifiers_p on temp_identifiers(patient_id);
+update temp_identifiers set emr_id = patient_identifier(patient_id,'506add39-794f-11e8-9bcd-74e5f916c5ec');
 
 update temp_consult t
-set provider = provider(t.encounter_id);
+inner join temp_identifiers ti on ti.patient_id = t.patient_id
+set t.emr_id = ti.emr_id;
+
+drop temporary table if exists temp_creators;
+create temporary table temp_creators (creator int(11), user_entered varchar(255));
+insert into temp_creators (creator)
+select distinct creator from temp_consult;
+create index temp_creators_c on temp_creators(creator);
+update temp_creators set user_entered = person_name_of_user(creator);
+
+update temp_consult t
+inner join temp_creators tc on tc.creator = t.creator
+set t.user_entered = tc.user_entered;
+
+-- provider, as provider(): the first encounter provider (by encounter_provider_id) whose person has a name,
+-- and that person's first name (by person_name_id)
+drop temporary table if exists temp_provider_names;
+create temporary table temp_provider_names (provider_id int(11), person_name_id int(11));
+insert into temp_provider_names (provider_id)
+select distinct ep.provider_id
+from encounter_provider ep
+inner join temp_consult t on t.encounter_id = ep.encounter_id
+where ep.voided = 0;
+create index temp_provider_names_p on temp_provider_names(provider_id);
+update temp_provider_names n
+set person_name_id = (
+	select pn.person_name_id from person_name pn
+	inner join provider pv on pn.person_id = pv.person_id
+	where pv.provider_id = n.provider_id and pn.voided = 0
+	order by pn.person_name_id limit 1);
+
+drop temporary table if exists temp_encounter_provider;
+create temporary table temp_encounter_provider
+select ep.encounter_id, min(ep.encounter_provider_id) encounter_provider_id
+from encounter_provider ep
+inner join temp_consult t on t.encounter_id = ep.encounter_id
+inner join temp_provider_names n on n.provider_id = ep.provider_id and n.person_name_id is not null
+where ep.voided = 0
+group by ep.encounter_id;
+create index temp_encounter_provider_e on temp_encounter_provider(encounter_id);
+
+update temp_consult t
+inner join temp_encounter_provider tep on tep.encounter_id = t.encounter_id
+inner join encounter_provider ep on ep.encounter_provider_id = tep.encounter_provider_id
+inner join temp_provider_names n on n.provider_id = ep.provider_id
+inner join person_name pn on pn.person_name_id = n.person_name_id
+set t.provider = CONCAT(pn.given_name, ' ', pn.family_name);
 
 drop temporary table if exists temp_obs;
 create temporary table temp_obs 
@@ -191,7 +247,9 @@ create index to_ci3 on temp_obs(encounter_id, concept_id,value_coded);
 create index to_ci4 on temp_obs(obs_group_id, concept_id,value_coded);
 create index to_ci5 on temp_obs(person_id, concept_id,value_coded);
 
-update temp_consult set visit_date = visit_date(encounter_id);
+update temp_consult t
+inner join visit v on v.visit_id = t.visit_id and v.voided = 0
+set t.visit_date = date(v.date_started);
 
 -- program indicators
 select p.program_id into @diabetesProgId from program p where uuid = '3f038507-f4bc-4877-ade0-96ce170fc8eb';
