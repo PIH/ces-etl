@@ -156,26 +156,10 @@ SELECT o2.person_id , o2.obs_id , o2.encounter_id,  o2.value_numeric AS score   
 		) latest ON latest.obs_id = o2.obs_id;
 create index last_patient_score_pi on last_patient_score(person_id);
 	
-CREATE OR REPLACE VIEW last_patient_score_date AS 
-SELECT person_id , obs_id , encounter_id  FROM obs o2 
-		WHERE obs_id IN (
-			SELECT max(obs_id) obs_id
-			FROM obs o 
-			GROUP BY person_id 
-		);
-	
-CREATE OR REPLACE VIEW first_enc AS
-		SELECT patient_id , min(encounter_datetime) encounter_datetime
-		FROM encounter e 
-		-- WHERE patient_id =15861
-		GROUP BY patient_id;
-
-Drop table if exists first_enc_details;
-CREATE TABLE first_enc_details AS 
-	SELECT DISTINCT e.patient_id, e.encounter_datetime  , e.encounter_id,e.encounter_type ,l.name 
-        FROM encounter e INNER JOIN first_enc X ON X.patient_id =e.patient_id AND X.encounter_datetime=e.encounter_datetime
-		INNER JOIN location l ON l.location_id =e.location_id
-		WHERE e.patient_id IN (	SELECT patient_id  FROM ces_patients cp WHERE reg_date  IS NULL );
+-- unused objects that earlier versions created in the source database
+drop view if exists last_patient_score_date;
+drop view if exists first_enc;
+drop table if exists first_enc_details;
 
 -- ################################# Insert patients data ##############################################################
 INSERT INTO ces_patients (patient_id,emr_id)
