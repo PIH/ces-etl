@@ -217,42 +217,34 @@ SET cp.dob = x.birthdate,
 	cp.cause_of_Death =concept_name(x.cause_of_death,'en');
 
 
-UPDATE ces_patients cp
-SET cp.municipilty = (
-	SELECT county_district
+-- each patient's address and name, picked once (as person_given_name() etc.)
+drop temporary table if exists temp_address_name;
+create temporary table temp_address_name (patient_id int, person_address_id int, person_name_id int);
+insert into temp_address_name (patient_id, person_address_id, person_name_id)
+select cp.patient_id,
+	(SELECT person_address_id
 	FROM person_address
 	WHERE voided=0
 	AND person_id = cp.patient_id
-	order by preferred desc, date_created desc, person_address_id desc limit 1
-);
-
-
-UPDATE ces_patients cp
-SET cp.state = (
-	SELECT state_province
-	FROM person_address
+	order by preferred desc, date_created desc, person_address_id desc limit 1),
+	(SELECT person_name_id
+	FROM person_name
 	WHERE voided=0
 	AND person_id = cp.patient_id
-	order by preferred desc, date_created desc, person_address_id desc limit 1
-);
+	order by preferred desc, date_created desc, person_name_id desc limit 1)
+from ces_patients cp;
+create index temp_address_name_pi on temp_address_name(patient_id);
 
 UPDATE ces_patients cp
-SET cp.localidad = (
-	SELECT city_village
-	FROM person_address
-	WHERE voided=0
-	AND person_id = cp.patient_id
-	order by preferred desc, date_created desc, person_address_id desc limit 1
-);
-
-update ces_patients  
-set first_name = person_given_name(patient_id);
-
-update ces_patients  
-set middle_name = person_middle_name(patient_id);
-
-update ces_patients  
-set last_name = person_family_name(patient_id);
+INNER JOIN temp_address_name t ON t.patient_id = cp.patient_id
+LEFT JOIN person_address a ON a.person_address_id = t.person_address_id
+LEFT JOIN person_name n ON n.person_name_id = t.person_name_id
+SET cp.municipilty = a.county_district,
+	cp.state = a.state_province,
+	cp.localidad = a.city_village,
+	cp.first_name = n.given_name,
+	cp.middle_name = n.middle_name,
+	cp.last_name = n.family_name;
 
 -- ---------------------------- civil_status and other regsteration flags -------------------------------------------
 
