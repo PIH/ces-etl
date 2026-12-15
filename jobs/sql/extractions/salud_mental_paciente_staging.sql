@@ -191,9 +191,27 @@ WHERE program_id =@mh_program_id
 create index salud_mental_paciente_i1 on salud_mental_paciente(patient_id);
 
 UPDATE salud_mental_paciente set emr_id = patient_identifier(patient_id, '506add39-794f-11e8-9bcd-74e5f916c5ec');
-UPDATE salud_mental_paciente set most_recent_mhealth_enc_id=latestEnc(patient_id,'Mental Health Consult' ,null);
+
+-- the patients' mental health and consult encounters, read once for latestEnc/firstEnc picks (P6)
+drop temporary table if exists temp_mh_consult_enc;
+create temporary table temp_mh_consult_enc
+select e.patient_id, et.name type_name, e.encounter_datetime, e.encounter_id
+from encounter e
+inner join encounter_type et on et.encounter_type_id = e.encounter_type
+inner join salud_mental_paciente s on s.patient_id = e.patient_id
+where e.voided = 0
+and et.name in ('Mental Health Consult', 'Consult');
+create index temp_mh_consult_enc_i on temp_mh_consult_enc(patient_id, type_name, encounter_datetime, encounter_id);
+
+UPDATE salud_mental_paciente t set most_recent_mhealth_enc_id=(
+	select x.encounter_id from temp_mh_consult_enc x
+	where x.patient_id = t.patient_id and x.type_name = 'Mental Health Consult'
+	order by x.encounter_datetime desc, x.encounter_id desc limit 1);
 UPDATE salud_mental_paciente set most_recent_mhealth_enc_date=encounter_date(most_recent_mhealth_enc_id);
-UPDATE salud_mental_paciente set most_recent_consult_enc_id=latestEnc(patient_id,'Consult' ,null);
+UPDATE salud_mental_paciente t set most_recent_consult_enc_id=(
+	select x.encounter_id from temp_mh_consult_enc x
+	where x.patient_id = t.patient_id and x.type_name = 'Consult'
+	order by x.encounter_datetime desc, x.encounter_id desc limit 1);
 UPDATE salud_mental_paciente set most_recent_consult_enc_date=encounter_date(most_recent_consult_enc_id);
 UPDATE salud_mental_paciente set age = age_at_enc(patient_id,COALESCE(most_recent_mhealth_enc_id,most_recent_consult_enc_id));
 UPDATE salud_mental_paciente set gender = gender(patient_id);
@@ -221,7 +239,10 @@ SET t.mental_health_enc_enroll_date=programStartDate(mh_program_id);
 
 
 UPDATE salud_mental_paciente t 
-SET t.mental_health_enc_enroll_date=date(encounter_date(firstEnc(patient_id,'Consult' ,null)))
+SET t.mental_health_enc_enroll_date=date((
+	select x.encounter_datetime from temp_mh_consult_enc x
+	where x.patient_id = t.patient_id and x.type_name = 'Consult'
+	order by x.encounter_datetime asc, x.encounter_id asc limit 1))
 WHERE t.mental_health_enc_enroll_date IS NULL;
 
 UPDATE salud_mental_paciente t SET t.reg_location =loc_registered(patient_id);
