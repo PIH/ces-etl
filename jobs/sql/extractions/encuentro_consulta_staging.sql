@@ -472,9 +472,18 @@ set covid_suspected = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 set @covid_test_1 = concept_from_mapping('PIH','12824');
 set @covid_test_2 = concept_from_mapping('PIH','12829');
 set @covid_test_3 = concept_from_mapping('PIH','12821');
+-- the latest entered covid test result of the encounter
+drop temporary table if exists temp_covid_test;
+create temporary table temp_covid_test
+select encounter_id, max(obs_id) obs_id
+from temp_obs
+where concept_id in (@covid_test_1, @covid_test_2, @covid_test_3)
+group by encounter_id;
+create index temp_covid_test_ei on temp_covid_test(encounter_id);
+
 update temp_consult t
-inner join temp_obs o on o.encounter_id = t.encounter_id 
-	and o.concept_id in (@covid_test_1, @covid_test_2, @covid_test_3)
+inner join temp_covid_test c on c.encounter_id = t.encounter_id
+inner join obs o on o.obs_id = c.obs_id
 set covid_test = concept_name(o.value_coded,@locale);
 	
 	-- analysis section
