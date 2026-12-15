@@ -252,9 +252,11 @@ set asthma_waking = if(o.concept_id = @symptom_present,1,if(o.concept_id = @symp
 
 -- this cough question is captured by either of these concepts but not both, 
 -- depending on whether the patient is <5 yrs or older
+set @cough_under5 = concept_from_mapping('PIH','11803');
+set @cough_over5 = concept_from_mapping('PIH','11804');
 update temp_consult t 
 inner join temp_obs o on o.encounter_id = t.encounter_id and 
-	o.concept_id in (concept_from_mapping('PIH','11803'),  concept_from_mapping('PIH','11804'))
+	o.concept_id in (@cough_under5, @cough_over5)
 set asthma_cough = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
 update temp_consult t 
@@ -467,11 +469,12 @@ update temp_consult t
 inner join temp_obs o on o.encounter_id = t.encounter_id and o.concept_id = concept_from_mapping('PIH','13520') 
 set covid_suspected = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
+set @covid_test_1 = concept_from_mapping('PIH','12824');
+set @covid_test_2 = concept_from_mapping('PIH','12829');
+set @covid_test_3 = concept_from_mapping('PIH','12821');
 update temp_consult t
 inner join temp_obs o on o.encounter_id = t.encounter_id 
-	and o.concept_id in (concept_from_mapping('PIH','12824'),
-		concept_from_mapping('PIH','12829'),
-		concept_from_mapping('PIH','12821'))
+	and o.concept_id in (@covid_test_1, @covid_test_2, @covid_test_3)
 set covid_test = concept_name(o.value_coded,@locale);
 	
 	-- analysis section
