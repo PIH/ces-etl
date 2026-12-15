@@ -41,9 +41,10 @@ last_enc_type varchar(50)
 -- ################################# Views Updates ##################################################################
 drop table if exists first_enc;
 CREATE temporary table first_enc AS
-		SELECT patient_id, encounter_datetime -- , min(encounter_datetime) encounter_datetime
+		SELECT patient_id, min(encounter_datetime) encounter_datetime
 		FROM encounter e 
 		WHERE encounter_type= @regEncounterId 
+		AND voided = 0
 		GROUP BY patient_id ;
 	
 drop table if exists reg_enc_details;
@@ -51,27 +52,29 @@ CREATE  temporary table reg_enc_details AS
 	SELECT DISTINCT e.patient_id, e.encounter_datetime  , e.encounter_id,e.encounter_type ,l.name 
         FROM encounter e INNER JOIN first_enc X ON X.patient_id =e.patient_id AND X.encounter_datetime=e.encounter_datetime
 		left outer JOIN location l ON l.location_id =e.location_id 
-		WHERE encounter_type=@regEncounterId ;
+		WHERE encounter_type=@regEncounterId 
+		AND e.voided = 0;
+create index reg_enc_details_ei on reg_enc_details(encounter_id);
+
+-- one registration encounter per patient when several share the first date
+drop table if exists first_reg_enc;
+CREATE temporary table first_reg_enc AS
+		SELECT patient_id, min(encounter_id) encounter_id
+		FROM reg_enc_details
+		GROUP BY patient_id;
 
 drop table if exists last_enc;
 CREATE temporary table last_enc AS
 		SELECT patient_id , max(encounter_id) encounter_id
 		FROM encounter e 
+		WHERE voided = 0
 		GROUP BY patient_id;
 
 drop table if exists last_enc_details;
 CREATE temporary table last_enc_details AS 
-	SELECT DISTINCT e.patient_id, e.encounter_datetime  , e.encounter_type ,et.name  
+	SELECT e.patient_id, e.encounter_datetime  , e.encounter_type ,et.name  
         FROM encounter e inner join last_enc X ON X.patient_id =e.patient_id AND X.encounter_id=e.encounter_id
-		left outer JOIN encounter_type et  ON e.encounter_type  =et.encounter_type_id 
-		GROUP BY e.patient_id;
-
-drop table if exists first_enc_wo_reg;
-CREATE temporary table first_enc_wo_reg AS
-		SELECT patient_id , min(encounter_datetime) encounter_datetime
-		FROM encounter e 
-		WHERE encounter_type <> @regEncounterId 
-		GROUP BY patient_id ;
+		left outer JOIN encounter_type et  ON e.encounter_type  =et.encounter_type_id;
 	
 	
 SELECT concept_id INTO @civil_status FROM concept WHERE uuid='3cd6df26-26fe-102b-80cb-0017a47871b2';
@@ -189,8 +192,8 @@ create index ces_patients_vi on ces_patients(patient_id);
 -- ################################# first encounter date and location ##############################################################
 	
 UPDATE ces_patients cp 
-  INNER JOIN (SELECT patient_id, encounter_datetime, name FROM reg_enc_details) x
-ON cp.patient_id =x.patient_id 
+  INNER JOIN first_reg_enc f ON f.patient_id =cp.patient_id
+  INNER JOIN reg_enc_details x ON x.encounter_id =f.encounter_id
 SET cp.reg_location = x.name,-- loc_registered(cp.patient_id),
    cp.reg_date = cast(x.encounter_datetime AS date); --  registration_date(cp.patient_id) ;
 
