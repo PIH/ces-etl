@@ -147,6 +147,8 @@ set @sbp = concept_from_mapping('PIH','5085');
 set @dbp = concept_from_mapping('PIH','5086');
 set @o2 =  CONCEPT_FROM_MAPPING('PIH', '5092');
 set @fast = concept_from_mapping('PIH','6689');
+set @yes = concept_from_mapping('PIH','1065');
+set @no = concept_from_mapping('PIH','1066');
 set @glcs = concept_from_mapping('PIH','887');
 set @hr =  CONCEPT_FROM_MAPPING('PIH', '5087');
 set @rr =  CONCEPT_FROM_MAPPING('PIH', '5242');
@@ -240,12 +242,12 @@ inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
 inner join temp_obs o ON o.obs_id = l.obs_id
 SET o2_saturation = o.value_numeric;
 
--- fast   
+-- fast: yes 1, no 0, as in encuentro_consulta_staging
 UPDATE temp_vitals t
 inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
         AND l.concept_id = @fast
 inner join temp_obs o ON o.obs_id = l.obs_id
-SET fasting = case when o.value_coded=1 then true else false end;
+SET fasting = if(o.value_coded = @yes, 1, if(o.value_coded = @no, 0, null));
 
 -- glcouse   
 UPDATE temp_vitals t
