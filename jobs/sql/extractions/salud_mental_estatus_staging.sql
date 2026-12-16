@@ -51,8 +51,19 @@ where i.identifier_type = @identifier_type and i.voided = 0;
 update temp_mh_patients t
 set t.emr_id = (select i.identifier from temp_emr_ids i where i.patient_id = t.patient_id
 	order by i.preferred desc, i.date_created desc, i.patient_identifier_id desc limit 1);
-update temp_mh_patients
-set emr_instancia = initialProgramLocation(patient_id, @mh_program_id);
+
+-- the location of the first enrollment as initialProgramLocation() picks it (earliest enrolled, then earliest
+-- completed with open last, then lowest patient_program_id), from an indexed copy of the enrollments (P6)
+drop temporary table if exists temp_mh_enrollment_copy;
+create temporary table temp_mh_enrollment_copy (index (patient_id, date_enrolled, date_completed, patient_program_id))
+select pp.patient_id, pp.date_enrolled, pp.date_completed, pp.patient_program_id, pp.location_id
+from patient_program pp
+inner join (select distinct patient_id from temp_mh_patients) m on m.patient_id = pp.patient_id
+where pp.program_id = @mh_program_id and pp.voided = 0;
+update temp_mh_patients t
+set t.emr_instancia = (select l.name from temp_mh_enrollment_copy c left join location l on l.location_id = c.location_id
+	where c.patient_id = t.patient_id
+	order by c.date_enrolled, ifnull(c.date_completed, '9999-12-31'), c.patient_program_id limit 1);
 
 SELECT encounter_type_id INTO @reg_etype_id FROM encounter_type et WHERE et.uuid = '873f968a-73a8-4f9c-ac78-9f4778b751b6';
 drop temporary table if exists temp_first_registration;
