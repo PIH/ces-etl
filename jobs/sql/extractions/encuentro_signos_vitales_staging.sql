@@ -128,24 +128,10 @@ update temp_vitals tv
 inner join temp_providers tp on tp.provider_id = tv.provider_id
 set tv.encounter_provider = tp.provider_name;
 
--- location name
-DROP TEMPORARY TABLE IF EXISTS temp_locations;
-CREATE TEMPORARY TABLE temp_locations
-(
-location_id						INT(11),
-location_name					VARCHAR(255)
-);
-
-INSERT INTO temp_locations(location_id)
-select distinct encounter_location_id from temp_vitals tv;
-
-update temp_locations t set location_name  = location_name(location_id);	
-
-CREATE INDEX temp_locations_l ON temp_locations (location_id);
-
+-- location name by a join, not location_name() per location (P6)
 update temp_vitals tv 
-inner join temp_locations tl on tl.location_id = tv.encounter_location_id
-set tv.encounter_location = tl.location_name;
+inner join location l on l.location_id = tv.encounter_location_id
+set tv.encounter_location = l.name;
 
 -- user entered
 DROP TEMPORARY TABLE IF EXISTS temp_creators;
