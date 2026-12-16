@@ -203,26 +203,50 @@ update temp_obs set value_numeric = 1 where value_coded = @somedays;
 update temp_obs set value_numeric = 2 where value_coded = @morethanhalf;
 update temp_obs set value_numeric = 3 where value_coded = @daily;
 
-update salud_mental_encountero set PHQ9_q1 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq1);
-update salud_mental_encountero set PHQ9_q2 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq2);
-update salud_mental_encountero set PHQ9_q3 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq3);
-update salud_mental_encountero set PHQ9_q4 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq4);
-update salud_mental_encountero set PHQ9_q5 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq5);
-update salud_mental_encountero set PHQ9_q6 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq6);
-update salud_mental_encountero set PHQ9_q7 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq7);
-update salud_mental_encountero set PHQ9_q8 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq8);
-update salud_mental_encountero set PHQ9_q9 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq9);
+-- each question's answer as the obs_value_*_from_temp_using_concept_id() helpers picked it (per encounter and
+-- question, the latest created, then the highest obs_id), in grouped passes over temp_obs rather than a lookup
+-- function per row (P6)
+drop temporary table if exists temp_mh_latest_created;
+create temporary table temp_mh_latest_created (index (encounter_id, concept_id, date_created))
+select encounter_id, concept_id, max(date_created) date_created
+from temp_obs
+where voided = 0
+group by encounter_id, concept_id;
 
-update salud_mental_encountero set GAD7_q1 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq1);
-update salud_mental_encountero set GAD7_q2 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq2);
-update salud_mental_encountero set GAD7_q3 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq3);
-update salud_mental_encountero set GAD7_q4 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq4);
-update salud_mental_encountero set GAD7_q5 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq5);
-update salud_mental_encountero set GAD7_q6 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq6);
-update salud_mental_encountero set GAD7_q7 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq7);
+drop temporary table if exists temp_mh_latest_obs;
+create temporary table temp_mh_latest_obs
+select o.encounter_id, o.concept_id, max(o.obs_id) obs_id
+from temp_obs o
+inner join temp_mh_latest_created c on c.encounter_id = o.encounter_id and c.concept_id = o.concept_id and c.date_created = o.date_created
+where o.voided = 0
+group by o.encounter_id, o.concept_id;
 
-update salud_mental_encountero set PHQ9_score = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phqscore);
-update salud_mental_encountero set GAD7_score = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gadscore);
+drop temporary table if exists temp_mh_answers;
+create temporary table temp_mh_answers (index (encounter_id, concept_id))
+select l.encounter_id, l.concept_id, o.value_numeric, o.value_text, o.value_datetime
+from temp_mh_latest_obs l
+inner join temp_obs o on o.obs_id = l.obs_id;
+
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phq1 set t.PHQ9_q1 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phq2 set t.PHQ9_q2 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phq3 set t.PHQ9_q3 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phq4 set t.PHQ9_q4 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phq5 set t.PHQ9_q5 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phq6 set t.PHQ9_q6 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phq7 set t.PHQ9_q7 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phq8 set t.PHQ9_q8 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phq9 set t.PHQ9_q9 = a.value_numeric;
+
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @gdq1 set t.GAD7_q1 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @gdq2 set t.GAD7_q2 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @gdq3 set t.GAD7_q3 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @gdq4 set t.GAD7_q4 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @gdq5 set t.GAD7_q5 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @gdq6 set t.GAD7_q6 = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @gdq7 set t.GAD7_q7 = a.value_numeric;
+
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @phqscore set t.PHQ9_score = a.value_numeric;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @gadscore set t.GAD7_score = a.value_numeric;
 
 -- ############## Observations ###################################
 
@@ -233,12 +257,20 @@ set @treatment_plan = concept_from_mapping('PIH','10534');
 set @lab_tests = concept_from_mapping('PIH','11762');
 set @next_appointment = concept_from_mapping('PIH','5096');
 
-update salud_mental_encountero set visit_Reason = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @visit_reason, 'en');
-update salud_mental_encountero set analysis_notes = obs_value_text_from_temp_using_concept_id(encounter_id, @analysis_notes);
-update salud_mental_encountero set case_notes = obs_value_text_from_temp_using_concept_id(encounter_id, @case_notes);
-update salud_mental_encountero set Treatment_plan = obs_value_text_from_temp_using_concept_id(encounter_id, @treatment_plan);
-update salud_mental_encountero set lab_tests_ordered = obs_value_text_from_temp_using_concept_id(encounter_id, @lab_tests);
-update salud_mental_encountero set next_appointment = date(obs_value_datetime_from_temp_using_concept_id(encounter_id, @next_appointment));
+-- visit reasons as obs_value_coded_list_from_temp_using_concept_id() listed them (distinct names, sorted, ' | '),
+-- in one grouped pass (P6)
+drop temporary table if exists temp_mh_visit_reasons;
+create temporary table temp_mh_visit_reasons (index (encounter_id))
+select encounter_id, group_concat(distinct concept_name(value_coded, 'en') order by concept_name(value_coded, 'en') separator ' | ') names
+from temp_obs
+where voided = 0 and concept_id = @visit_reason
+group by encounter_id;
+update salud_mental_encountero t inner join temp_mh_visit_reasons r on r.encounter_id = t.encounter_id set t.visit_Reason = r.names;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @analysis_notes set t.analysis_notes = a.value_text;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @case_notes set t.case_notes = a.value_text;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @treatment_plan set t.Treatment_plan = a.value_text;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @lab_tests set t.lab_tests_ordered = a.value_text;
+update salud_mental_encountero t inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @next_appointment set t.next_appointment = date(a.value_datetime);
 
 -- ############# Medications #####################################
 
@@ -381,8 +413,10 @@ inner join temp_anc_patients a on a.patient_id = t.patient_id
 set t.prenatal_care = TRUE;
 
 set @lmp = concept_from_mapping('PIH','968');
-update salud_mental_encountero set estimated_delivery_date = date(date_add(obs_value_datetime_from_temp_using_concept_id(encounter_id, @lmp), interval 280 day))
-where prenatal_care = TRUE;
+update salud_mental_encountero t
+inner join temp_mh_answers a on a.encounter_id = t.encounter_id and a.concept_id = @lmp
+set t.estimated_delivery_date = date(date_add(a.value_datetime, interval 280 day))
+where t.prenatal_care = TRUE;
 
 -- Indicators: from the encounter's diagnoses (PIH 3064) only, as in encuentro_consulta_staging and
 -- salud_mental_paciente_staging, not from any obs answered with the concept
@@ -488,8 +522,20 @@ where o.concept_id = @dx and o.value_coded in (@adaptive_disorders);
 
 -- ------------------------------------ Diagnosis -------------------------------------------------------------------------------------------------------------------------------------------
 
-update salud_mental_encountero set diagnosis = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @dx, 'es');
-update salud_mental_encountero set diagnosis_en = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @dx, 'en');
+-- diagnoses as obs_value_coded_list_from_temp_using_concept_id() listed them (distinct names, sorted, ' | '), in
+-- Spanish and English, in one grouped pass (P6)
+drop temporary table if exists temp_mh_dx_lists;
+create temporary table temp_mh_dx_lists (index (encounter_id))
+select encounter_id,
+	group_concat(distinct concept_name(value_coded, 'es') order by concept_name(value_coded, 'es') separator ' | ') names_es,
+	group_concat(distinct concept_name(value_coded, 'en') order by concept_name(value_coded, 'en') separator ' | ') names_en
+from temp_obs
+where voided = 0 and concept_id = @dx
+group by encounter_id;
+update salud_mental_encountero t
+inner join temp_mh_dx_lists d on d.encounter_id = t.encounter_id
+set t.diagnosis = d.names_es,
+	t.diagnosis_en = d.names_en;
 
 -- primary diagnosis: as in encuentro_consulta, the diagnosis in the group marked primary (PIH 7537 = PIH 7534),
 -- else the latest entered diagnosis of the encounter (highest obs_id)
