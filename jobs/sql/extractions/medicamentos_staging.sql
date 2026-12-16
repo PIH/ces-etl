@@ -158,10 +158,11 @@ set dose2_dose_units = concept_name((select o.value_coded from temp_medication_o
 	where o.obs_group_id = t.obs_group_id and o.concept_id = @dose2_dose_units
 	order by o.date_created desc, o.obs_id desc limit 1), @locale);
 
+-- text value as obs_from_group_id_value_text(): latest obs_id
 update temp_medications t
 set admin_inxs = (select o.value_text from temp_medication_obs o
 	where o.obs_group_id = t.obs_group_id and o.concept_id = @admin_inxs
-	order by o.date_created desc, o.obs_id desc limit 1);
+	order by o.obs_id desc limit 1);
 
 -- one part-of-day obs per prescription, question and answer: the latest entered (P10)
 drop temporary table if exists temp_part_of_day;
