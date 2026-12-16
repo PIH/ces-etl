@@ -183,7 +183,18 @@ create temporary table temp_identifiers (patient_id int(11), emr_id varchar(50))
 insert into temp_identifiers (patient_id)
 select distinct patient_id from temp_consult;
 create index temp_identifiers_p on temp_identifiers(patient_id);
-update temp_identifiers set emr_id = patient_identifier(patient_id,'506add39-794f-11e8-9bcd-74e5f916c5ec');
+-- each patient's preferred, then latest created, non-voided EMR id, as patient_identifier() picks it, from an
+-- indexed copy of the identifiers rather than a lookup per patient (P6)
+select patient_identifier_type_id into @identifier_type from patient_identifier_type pit where uuid = '506add39-794f-11e8-9bcd-74e5f916c5ec';
+drop temporary table if exists temp_emr_ids;
+create temporary table temp_emr_ids (index (patient_id, preferred, date_created, patient_identifier_id))
+select i.patient_id, i.preferred, i.date_created, i.patient_identifier_id, i.identifier
+from patient_identifier i
+inner join (select distinct patient_id from temp_identifiers) p on p.patient_id = i.patient_id
+where i.identifier_type = @identifier_type and i.voided = 0;
+update temp_identifiers t
+set t.emr_id = (select i.identifier from temp_emr_ids i where i.patient_id = t.patient_id
+	order by i.preferred desc, i.date_created desc, i.patient_identifier_id desc limit 1);
 
 update temp_consult t
 inner join temp_identifiers ti on ti.patient_id = t.patient_id

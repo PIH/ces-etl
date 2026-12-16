@@ -191,7 +191,18 @@ and pp.voided = 0 and n.voided = 0
 
 create index salud_mental_paciente_i1 on salud_mental_paciente(patient_id);
 
-UPDATE salud_mental_paciente set emr_id = patient_identifier(patient_id, '506add39-794f-11e8-9bcd-74e5f916c5ec');
+-- each patient's preferred, then latest created, non-voided EMR id, as patient_identifier() picks it, from an
+-- indexed copy of the identifiers rather than a lookup per patient (P6)
+select patient_identifier_type_id into @identifier_type from patient_identifier_type pit where uuid = '506add39-794f-11e8-9bcd-74e5f916c5ec';
+drop temporary table if exists temp_emr_ids;
+create temporary table temp_emr_ids (index (patient_id, preferred, date_created, patient_identifier_id))
+select i.patient_id, i.preferred, i.date_created, i.patient_identifier_id, i.identifier
+from patient_identifier i
+inner join (select distinct patient_id from salud_mental_paciente) p on p.patient_id = i.patient_id
+where i.identifier_type = @identifier_type and i.voided = 0;
+update salud_mental_paciente t
+set t.emr_id = (select i.identifier from temp_emr_ids i where i.patient_id = t.patient_id
+	order by i.preferred desc, i.date_created desc, i.patient_identifier_id desc limit 1);
 
 -- the patients' mental health and consult encounters, read once for latestEnc/firstEnc picks (P6)
 drop temporary table if exists temp_mh_consult_enc;
