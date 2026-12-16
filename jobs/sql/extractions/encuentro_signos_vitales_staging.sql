@@ -47,6 +47,8 @@ order by e.encounter_id;
 
 create index temp_vitals_ei on temp_vitals(encounter_id);
 create index temp_vitals_pi on temp_vitals(patient_id);
+create index temp_vitals_li on temp_vitals(encounter_location_id);
+create index temp_vitals_ci on temp_vitals(creator);
 
 -- emr_id
 DROP TEMPORARY TABLE IF EXISTS temp_identifiers;
@@ -83,6 +85,7 @@ inner join temp_first_provider fp on fp.encounter_id = tv.encounter_id
 inner join encounter_provider ep on ep.encounter_provider_id = fp.encounter_provider_id
 set tv.encounter_provider_id = ep.encounter_provider_id,
 tv.provider_id=ep.provider_id ;
+create index temp_vitals_pri on temp_vitals(provider_id);
 
 DROP TEMPORARY TABLE IF EXISTS temp_providers;
 CREATE TEMPORARY TABLE temp_providers

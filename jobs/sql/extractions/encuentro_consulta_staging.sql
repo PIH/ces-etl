@@ -170,6 +170,7 @@ create index tc_ci1 on temp_consult(patient_id);
 create index tc_ci2 on temp_consult(encounter_id);
 create index tc_ci3 on temp_consult(patient_id, encounter_id);
 create index tc_ci4 on temp_consult(visit_id);
+create index tc_ci5 on temp_consult(creator);
 
 update temp_consult t
 inner join person p on p.person_id = t.patient_id
@@ -700,6 +701,7 @@ create index temp_primary_dx_group_e on temp_primary_dx_group(encounter_id);
 update temp_consult t 
 inner join temp_primary_dx_group g on g.encounter_id = t.encounter_id
 set primary_dx_obs_group_id = g.obs_group_id;
+create index tc_ci6 on temp_consult(primary_dx_obs_group_id);
 
 -- group members: the group's latest entered obs (highest obs_id) of the question (P10)
 drop temporary table if exists temp_obs_group_latest;
@@ -1159,6 +1161,7 @@ create index temp_mh_program_group_e on temp_mh_program_group(encounter_id);
 update temp_consult t
 inner join temp_mh_program_group g on g.encounter_id = t.encounter_id
 set mh_program_outcome_group_obs_id = g.obs_group_id;
+create index tc_ci7 on temp_consult(mh_program_outcome_group_obs_id);
 
 set @program_outcome = concept_from_mapping('PIH','14310');
 

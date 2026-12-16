@@ -97,6 +97,7 @@ set t.creator = e.creator,
 	t.encounter_location = l.name,
 	t.visit_id = e.visit_id 
 	;
+create index temp_dx_encounter_c on temp_dx_encounter(creator);
 
 drop temporary table if exists temp_creators;
 create temporary table temp_creators (creator int(11), user_entered varchar(255));

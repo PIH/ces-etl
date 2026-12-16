@@ -29,6 +29,9 @@ where v.voided = 0;
 
 create index temp_visits_vi on temp_visits(visit_id);
 create index temp_visits_pi on temp_visits(patient_id);
+create index temp_visits_ti on temp_visits(visit_type_id);
+create index temp_visits_ci on temp_visits(visit_creator);
+create index temp_visits_li on temp_visits(location_id);
 
 update temp_visits t
 inner join person p on p.person_id = t.patient_id
