@@ -205,7 +205,18 @@ create temporary table temp_creators (creator int(11), user_entered varchar(255)
 insert into temp_creators (creator)
 select distinct creator from temp_consult;
 create index temp_creators_c on temp_creators(creator);
-update temp_creators set user_entered = person_name_of_user(creator);
+-- user entered as person_name_of_user() gives it (given and family name of the user's non-voided name, preferred
+-- first, then the latest created), from an indexed copy of the users' names rather than a lookup per user (P6)
+drop temporary table if exists temp_user_names;
+create temporary table temp_user_names (index (user_id, preferred, date_created, person_name_id))
+select u.user_id, pn.preferred, pn.date_created, pn.person_name_id, concat(pn.given_name, ' ', pn.family_name) person_name
+from person_name pn
+inner join users u on u.person_id = pn.person_id
+inner join (select distinct creator from temp_creators) c on c.creator = u.user_id
+where pn.voided = 0;
+update temp_creators t
+set t.user_entered = (select n.person_name from temp_user_names n where n.user_id = t.creator
+	order by n.preferred desc, n.date_created desc, n.person_name_id desc limit 1);
 
 update temp_consult t
 inner join temp_creators tc on tc.creator = t.creator

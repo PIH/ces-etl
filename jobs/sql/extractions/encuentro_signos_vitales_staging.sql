@@ -108,7 +108,19 @@ INSERT INTO temp_providers(provider_id)
 select distinct provider_id from temp_vitals
 where provider_id is not null;
 
-update temp_providers t set provider_name  = provider_name_from_provider_id(provider_id);	
+-- provider name as provider_name_from_provider_id() gives it (given and family name of the provider's non-voided
+-- name, preferred first, then the latest created), from an indexed copy of the providers' names rather than a
+-- lookup per provider (P6)
+drop temporary table if exists temp_provider_names;
+create temporary table temp_provider_names (index (provider_id, preferred, date_created, person_name_id))
+select p.provider_id, pn.preferred, pn.date_created, pn.person_name_id, concat(pn.given_name, ' ', pn.family_name) person_name
+from person_name pn
+inner join provider p on p.person_id = pn.person_id
+inner join (select distinct provider_id from temp_providers) c on c.provider_id = p.provider_id
+where pn.voided = 0;
+update temp_providers t
+set t.provider_name = (select n.person_name from temp_provider_names n where n.provider_id = t.provider_id
+	order by n.preferred desc, n.date_created desc, n.person_name_id desc limit 1);
 
 CREATE INDEX temp_providers_p ON temp_providers (provider_id);
 
@@ -146,7 +158,18 @@ user_entered				VARCHAR(255)
 INSERT INTO temp_creators(creator)
 select distinct creator from temp_vitals tv;
 
-update temp_creators t set user_entered  = person_name_of_user(creator);	
+-- user entered as person_name_of_user() gives it (given and family name of the user's non-voided name, preferred
+-- first, then the latest created), from an indexed copy of the users' names rather than a lookup per user (P6)
+drop temporary table if exists temp_user_names;
+create temporary table temp_user_names (index (user_id, preferred, date_created, person_name_id))
+select u.user_id, pn.preferred, pn.date_created, pn.person_name_id, concat(pn.given_name, ' ', pn.family_name) person_name
+from person_name pn
+inner join users u on u.person_id = pn.person_id
+inner join (select distinct creator from temp_creators) c on c.creator = u.user_id
+where pn.voided = 0;
+update temp_creators t
+set t.user_entered = (select n.person_name from temp_user_names n where n.user_id = t.creator
+	order by n.preferred desc, n.date_created desc, n.person_name_id desc limit 1);
 
 CREATE INDEX temp_creators_c ON temp_creators (creator);
 
