@@ -169,6 +169,7 @@ WHERE e.voided = 0 AND e.encounter_type IN (@consultEncTypeId)
 create index tc_ci1 on temp_consult(patient_id);
 create index tc_ci2 on temp_consult(encounter_id);
 create index tc_ci3 on temp_consult(patient_id, encounter_id);
+create index tc_ci4 on temp_consult(visit_id);
 
 update temp_consult t
 inner join person p on p.person_id = t.patient_id
@@ -313,11 +314,12 @@ group by encounter_id, concept_id;
 create index temp_obs_latest_ec on temp_obs_latest(encounter_id, concept_id);
 
 -- asthma symptoms: the latest entered obs answered with the symptom
+set @pih_11731 = concept_from_mapping('PIH','11731');
 drop temporary table if exists temp_asthma_waking;
 create temporary table temp_asthma_waking
 select encounter_id, max(obs_id) obs_id
 from temp_obs
-where value_coded = concept_from_mapping('PIH','11731')
+where value_coded = @pih_11731
 group by encounter_id;
 create index temp_asthma_waking_e on temp_asthma_waking(encounter_id);
 
