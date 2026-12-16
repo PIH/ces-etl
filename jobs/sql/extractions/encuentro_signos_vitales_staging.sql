@@ -46,6 +46,7 @@ and e.voided = 0
 order by e.encounter_id;
 
 create index temp_vitals_ei on temp_vitals(encounter_id);
+create index temp_vitals_pi on temp_vitals(patient_id);
 
 -- emr_id
 DROP TEMPORARY TABLE IF EXISTS temp_identifiers;
@@ -201,16 +202,10 @@ inner join temp_obs_latest l ON t.encounter_id = l.encounter_id
 inner join temp_obs o ON o.obs_id = l.obs_id
 SET height = o.value_numeric;
 
--- BMI
-drop table if exists patient_bmi;
-CREATE TEMPORARY TABLE patient_bmi AS 
-	SELECT patient_id ,encounter_id, CASE WHEN (cp2.height IS NOT NULL and  cp2.weight is not null) THEN  
-						 (cp2.weight/NULLIF((cp2.height/100) * (cp2.height/100), 0))END AS bmi
-	FROM temp_vitals cp2;
-
+-- BMI, from the row's own height and weight (no copy of the table to join back to, P9)
 UPDATE temp_vitals cp 
-inner join patient_bmi tmp on tmp.patient_id=cp.patient_id and tmp.encounter_id=cp.encounter_id
-SET cp.bmi = round(tmp.bmi,1);
+SET cp.bmi = round(CASE WHEN (cp.height IS NOT NULL and  cp.weight is not null) THEN  
+						 (cp.weight/NULLIF((cp.height/100) * (cp.height/100), 0))END, 1);
 
 -- temp   
 UPDATE temp_vitals t
