@@ -712,7 +712,15 @@ inner join temp_obs o on o.obs_id = l.obs_id
 set clinical_indication =o.value_text;
 
 set @dx = concept_from_mapping('PIH','3064');
-update temp_consult t set diagnoses = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @dx, @locale);
+-- diagnoses as obs_value_coded_list_from_temp_using_concept_id() listed them (distinct names, sorted, ' | '), in
+-- one grouped pass (P6)
+drop temporary table if exists temp_consult_dx_list;
+create temporary table temp_consult_dx_list (index (encounter_id))
+select encounter_id, group_concat(distinct concept_name(value_coded, @locale) order by concept_name(value_coded, @locale) separator ' | ') names
+from temp_obs
+where voided = 0 and concept_id = @dx
+group by encounter_id;
+update temp_consult t inner join temp_consult_dx_list d on d.encounter_id = t.encounter_id set t.diagnoses = d.names;
 
 -- one primary diagnosis group per encounter: the latest entered (highest obs_group_id)
 set @dx_order = concept_from_mapping('PIH','7537');
@@ -1003,6 +1011,30 @@ update temp_obs set value_numeric = 1 where value_coded = @somedays;
 update temp_obs set value_numeric = 2 where value_coded = @morethanhalf;
 update temp_obs set value_numeric = 3 where value_coded = @daily;
 
+-- each question's answer as the obs_value_*_from_temp_using_concept_id() helpers picked it (per encounter and
+-- question, the latest created, then the highest obs_id), in grouped passes over temp_obs rather than a lookup
+-- function per row (P6)
+drop temporary table if exists temp_consult_latest_created;
+create temporary table temp_consult_latest_created (index (encounter_id, concept_id, date_created))
+select encounter_id, concept_id, max(date_created) date_created
+from temp_obs
+where voided = 0
+group by encounter_id, concept_id;
+
+drop temporary table if exists temp_consult_latest_obs;
+create temporary table temp_consult_latest_obs
+select o.encounter_id, o.concept_id, max(o.obs_id) obs_id
+from temp_obs o
+inner join temp_consult_latest_created c on c.encounter_id = o.encounter_id and c.concept_id = o.concept_id and c.date_created = o.date_created
+where o.voided = 0
+group by o.encounter_id, o.concept_id;
+
+drop temporary table if exists temp_consult_answers;
+create temporary table temp_consult_answers (index (encounter_id, concept_id))
+select l.encounter_id, l.concept_id, o.value_numeric, o.value_text
+from temp_consult_latest_obs l
+inner join temp_obs o on o.obs_id = l.obs_id;
+
 set @PHQ9_q1 = concept_from_mapping('PIH','13661');
 set @PHQ9_q2 = concept_from_mapping('PIH','13662');
 set @PHQ9_q3 = concept_from_mapping('PIH','13663');
@@ -1022,26 +1054,26 @@ set @GAD7_q7 = concept_from_mapping('PIH','13677');
 set @PHQ9_score = concept_from_mapping('PIH','11586');
 set @GAD7_score = concept_from_mapping('PIH','11733');
 
-update temp_consult set PHQ9_q1 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_q1);
-update temp_consult set PHQ9_q2 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_q2);
-update temp_consult set PHQ9_q3 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_q3);
-update temp_consult set PHQ9_q4 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_q4);
-update temp_consult set PHQ9_q5 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_q5);
-update temp_consult set PHQ9_q6 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_q6);
-update temp_consult set PHQ9_q7 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_q7);
-update temp_consult set PHQ9_q8 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_q8);
-update temp_consult set PHQ9_q9 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_q9);
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_q1 set t.PHQ9_q1 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_q2 set t.PHQ9_q2 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_q3 set t.PHQ9_q3 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_q4 set t.PHQ9_q4 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_q5 set t.PHQ9_q5 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_q6 set t.PHQ9_q6 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_q7 set t.PHQ9_q7 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_q8 set t.PHQ9_q8 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_q9 set t.PHQ9_q9 = a.value_numeric;
 
-update temp_consult set GAD7_q1 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @GAD7_q1);
-update temp_consult set GAD7_q2 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @GAD7_q2);
-update temp_consult set GAD7_q3 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @GAD7_q3);
-update temp_consult set GAD7_q4 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @GAD7_q4);
-update temp_consult set GAD7_q5 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @GAD7_q5);
-update temp_consult set GAD7_q6 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @GAD7_q6);
-update temp_consult set GAD7_q7 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @GAD7_q7);
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @GAD7_q1 set t.GAD7_q1 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @GAD7_q2 set t.GAD7_q2 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @GAD7_q3 set t.GAD7_q3 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @GAD7_q4 set t.GAD7_q4 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @GAD7_q5 set t.GAD7_q5 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @GAD7_q6 set t.GAD7_q6 = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @GAD7_q7 set t.GAD7_q7 = a.value_numeric;
 
-update temp_consult set PHQ9_score = obs_value_numeric_from_temp_using_concept_id(encounter_id, @PHQ9_score);
-update temp_consult set GAD7_score = obs_value_numeric_from_temp_using_concept_id(encounter_id, @GAD7_score);
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @PHQ9_score set t.PHQ9_score = a.value_numeric;
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @GAD7_score set t.GAD7_score = a.value_numeric;
 
 -- ------------- Indicators - psychosis -------------------------------------
 set @dx = concept_from_mapping('PIH','3064');
@@ -1200,11 +1232,19 @@ set	mh_program_outcome = concept_name(o.value_coded, @locale);
 
 -- lab tests ordered 
 set @lab_test = concept_from_mapping('PIH','11762');
-update temp_consult set lab_tests_ordered = obs_value_text_from_temp_using_concept_id(encounter_id, @lab_test);
+update temp_consult t inner join temp_consult_answers a on a.encounter_id = t.encounter_id and a.concept_id = @lab_test set t.lab_tests_ordered = a.value_text;
 
 -- visit reason
 set @visit_reason = concept_from_mapping('PIH','6189');
-update temp_consult set visit_Reason = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @visit_reason, 'en');
+-- as obs_value_coded_list_from_temp_using_concept_id() listed them (distinct names, sorted, ' | '), in one grouped
+-- pass (P6)
+drop temporary table if exists temp_consult_visit_reasons;
+create temporary table temp_consult_visit_reasons (index (encounter_id))
+select encounter_id, group_concat(distinct concept_name(value_coded, 'en') order by concept_name(value_coded, 'en') separator ' | ') names
+from temp_obs
+where voided = 0 and concept_id = @visit_reason
+group by encounter_id;
+update temp_consult t inner join temp_consult_visit_reasons r on r.encounter_id = t.encounter_id set t.visit_Reason = r.names;
 
 -- The ascending/descending indexes are calculated ordering on the dispense date
 -- new temp tables are used to build them and then joined into the main temp table.
