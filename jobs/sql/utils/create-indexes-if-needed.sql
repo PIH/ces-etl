@@ -1,3 +1,4 @@
+
 DROP PROCEDURE IF EXISTS add_index_authentication_event_log_ui #
 CREATE PROCEDURE add_index_authentication_event_log_ui()
 BEGIN
