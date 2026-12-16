@@ -186,22 +186,26 @@ drop view if exists first_enc;
 drop table if exists first_enc_details;
 
 -- ################################# Insert patients data ##############################################################
--- the identifier patient_identifier() would return: preferred, then latest created
-INSERT INTO ces_patients (patient_id,emr_id)
-SELECT p.patient_id, 
-	(SELECT pid.identifier FROM patient_identifier pid
-	 WHERE pid.patient_id =p.patient_id
-	 and pid.identifier_type = @identifier_type
-	 and pid.voided=0
-	 ORDER BY pid.preferred desc, pid.date_created desc, pid.patient_identifier_id desc LIMIT 1)
+-- patients with an EMR id, and the identifier patient_identifier() would return (preferred, then latest created),
+-- from an indexed copy of the identifiers rather than a subquery into patient_identifier per patient (P6)
+drop temporary table if exists temp_emr_ids;
+create temporary table temp_emr_ids (index (patient_id, preferred, date_created, patient_identifier_id))
+select i.patient_id, i.preferred, i.date_created, i.patient_identifier_id, i.identifier
+from patient_identifier i
+where i.identifier_type = @identifier_type and i.voided = 0;
+
+INSERT INTO ces_patients (patient_id)
+SELECT p.patient_id
 FROM patient p INNER JOIN (
-	SELECT DISTINCT patient_id FROM patient_identifier
-	WHERE identifier_type = @identifier_type
-	and voided=0
+	SELECT DISTINCT patient_id FROM temp_emr_ids
 ) x ON x.patient_id =p.patient_id
 WHERE p.voided = 0;
 
 create index ces_patients_vi on ces_patients(patient_id);
+
+UPDATE ces_patients t
+SET t.emr_id = (select i.identifier from temp_emr_ids i where i.patient_id = t.patient_id
+	order by i.preferred desc, i.date_created desc, i.patient_identifier_id desc limit 1);
 
 
 -- ################################# first encounter date and location ##############################################################
@@ -241,21 +245,34 @@ SET cp.dob = x.birthdate,
 	cp.cause_of_Death =concept_name(x.cause_of_death,'en');
 
 
--- each patient's address and name, picked once (as person_given_name() etc.)
+-- each patient's address and name, picked once (as person_given_name() etc.) from indexed copies of the patients'
+-- addresses and names rather than a subquery into person_address and person_name per patient (P6)
+drop temporary table if exists temp_patient_addresses;
+create temporary table temp_patient_addresses (index (person_id, preferred, date_created, person_address_id))
+select a.person_id, a.preferred, a.date_created, a.person_address_id
+from person_address a
+inner join ces_patients cp on cp.patient_id = a.person_id
+where a.voided = 0;
+
+drop temporary table if exists temp_patient_names;
+create temporary table temp_patient_names (index (person_id, preferred, date_created, person_name_id))
+select n.person_id, n.preferred, n.date_created, n.person_name_id
+from person_name n
+inner join ces_patients cp on cp.patient_id = n.person_id
+where n.voided = 0;
+
 drop temporary table if exists temp_address_name;
 create temporary table temp_address_name (patient_id int, person_address_id int, person_name_id int);
 insert into temp_address_name (patient_id, person_address_id, person_name_id)
 select cp.patient_id,
 	(SELECT person_address_id
-	FROM person_address
-	WHERE voided=0
-	AND person_id = cp.patient_id
-	order by preferred desc, date_created desc, person_address_id desc limit 1),
+	FROM temp_patient_addresses a
+	WHERE a.person_id = cp.patient_id
+	order by a.preferred desc, a.date_created desc, a.person_address_id desc limit 1),
 	(SELECT person_name_id
-	FROM person_name
-	WHERE voided=0
-	AND person_id = cp.patient_id
-	order by preferred desc, date_created desc, person_name_id desc limit 1)
+	FROM temp_patient_names n
+	WHERE n.person_id = cp.patient_id
+	order by n.preferred desc, n.date_created desc, n.person_name_id desc limit 1)
 from ces_patients cp;
 create index temp_address_name_pi on temp_address_name(patient_id);
 
