@@ -60,6 +60,7 @@ order by o.obs_id
 
 create index temp_medications_ogi on temp_medications(obs_group_id);
 create index temp_medications_pi on temp_medications(patient_id);
+create index temp_medications_ei on temp_medications(encounter_id);
 
 update temp_medications t
 inner join encounter e on t.encounter_id = e.encounter_id 

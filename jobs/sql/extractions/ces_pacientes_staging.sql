@@ -46,6 +46,7 @@ CREATE temporary table first_enc AS
 		WHERE encounter_type= @regEncounterId 
 		AND voided = 0
 		GROUP BY patient_id ;
+create index first_enc_pd on first_enc(patient_id, encounter_datetime);
 	
 drop table if exists reg_enc_details;
 CREATE  temporary table reg_enc_details AS 
@@ -62,6 +63,7 @@ CREATE temporary table first_reg_enc AS
 		SELECT patient_id, min(encounter_id) encounter_id
 		FROM reg_enc_details
 		GROUP BY patient_id;
+create index first_reg_enc_p on first_reg_enc(patient_id);
 
 drop table if exists last_enc;
 CREATE temporary table last_enc AS
@@ -75,6 +77,7 @@ CREATE temporary table last_enc_details AS
 	SELECT e.patient_id, e.encounter_datetime  , e.encounter_type ,et.name  
         FROM encounter e inner join last_enc X ON X.patient_id =e.patient_id AND X.encounter_id=e.encounter_id
 		left outer JOIN encounter_type et  ON e.encounter_type  =et.encounter_type_id;
+create index last_enc_details_p on last_enc_details(patient_id);
 	
 	
 SELECT concept_id INTO @civil_status FROM concept WHERE uuid='3cd6df26-26fe-102b-80cb-0017a47871b2';
@@ -332,6 +335,7 @@ drop table if exists patient_bmi;
 CREATE TEMPORARY TABLE patient_bmi AS 
 	SELECT patient_id ,CASE WHEN cp2.recent_height IS NULL THEN NULL ELSE (cp2.recent_weight/NULLIF((cp2.recent_height/100) * (cp2.recent_height/100), 0))END AS bmi
 	FROM ces_patients cp2;
+create index patient_bmi_p on patient_bmi(patient_id);
 
 -- UPDATE ces_patients cp 
 -- SET cp.recent_bmi = (

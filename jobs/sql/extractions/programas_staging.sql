@@ -43,6 +43,8 @@ left outer join program p on pp.program_id =p.program_id
 left outer join concept_name cn on pp.outcome_concept_id = cn.concept_id and cn.voided=0 and cn.locale='en' and cn.locale_preferred=1
 where pp.voided=0;
 
+create index programas_p on programas(patient_id);
+
 update programas t 
 inner join person p on p.person_id = t.patient_id
 set t.person_uuid = p.uuid;
