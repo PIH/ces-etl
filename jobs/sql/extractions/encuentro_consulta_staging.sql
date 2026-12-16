@@ -1160,7 +1160,7 @@ inner join temp_obs o on o.obs_id = l.obs_id
 set	mh_program_outcome = concept_name(o.value_coded, @locale);
 
 -- lab tests ordered 
-set @lab_test = concept_from_mapping('PIH','6189');
+set @lab_test = concept_from_mapping('PIH','11762');
 update temp_consult set lab_tests_ordered = obs_value_text_from_temp_using_concept_id(encounter_id, @lab_test);
 
 -- visit reason
