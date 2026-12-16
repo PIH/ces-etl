@@ -28,18 +28,49 @@ index_asc int,
 index_desc int
 );
 
+-- emr_id and location once per patient, not per enrollment row (P6): the location of the first enrollment
+-- (initialProgramLocation()), else of the first registration encounter (lowest encounter_id, loc_registered())
+drop temporary table if exists temp_mh_patients;
+create temporary table temp_mh_patients (patient_id int(11), emr_id varchar(50), emr_instancia varchar(255));
+insert into temp_mh_patients (patient_id)
+select distinct pp.patient_id
+from patient_program pp
+inner join person p on pp.patient_id = p.person_id
+where pp.program_id = @mh_program_id and pp.voided = 0 and p.voided = 0;
+create index temp_mh_patients_p on temp_mh_patients(patient_id);
+update temp_mh_patients
+set emr_id = patient_identifier(patient_id, '506add39-794f-11e8-9bcd-74e5f916c5ec'),
+	emr_instancia = initialProgramLocation(patient_id, @mh_program_id);
+
+SELECT encounter_type_id INTO @reg_etype_id FROM encounter_type et WHERE et.uuid = '873f968a-73a8-4f9c-ac78-9f4778b751b6';
+drop temporary table if exists temp_first_registration;
+create temporary table temp_first_registration
+select e.patient_id, min(e.encounter_id) encounter_id
+from encounter e
+inner join temp_mh_patients m on m.patient_id = e.patient_id
+where e.encounter_type = @reg_etype_id and e.voided = 0
+group by e.patient_id;
+create index temp_first_registration_p on temp_first_registration(patient_id);
+
+update temp_mh_patients m
+inner join temp_first_registration r on r.patient_id = m.patient_id
+inner join encounter e on e.encounter_id = r.encounter_id
+left join location l on l.location_id = e.location_id
+set m.emr_instancia = l.name
+where m.emr_instancia is null;
+
 insert into salud_mental_estatus (site,patient_id, emr_id, person_uuid, emr_instancia, resultado_salud_mental, 
 								  int_rank,resultado_salud_mental_fecha, patient_program_uuid, date_changed)
-SELECT DISTINCT @site, pp.patient_id, patient_identifier(patient_id, '506add39-794f-11e8-9bcd-74e5f916c5ec') 'emr_id', p.uuid,
-               initialProgramLocation(patient_id,@mh_program_id) 'emr_instancia', 'Inscrito' as 'resultado_salud_mental' ,
+SELECT DISTINCT @site, pp.patient_id, null 'emr_id', p.uuid,
+               null 'emr_instancia', 'Inscrito' as 'resultado_salud_mental' ,
                1 as int_rank, pp.date_enrolled  'resultado_salud_mental_fecha', 
                pp.uuid AS patient_program_uuid, pp.date_changed
 FROM patient_program pp 
 INNER JOIN person p ON pp.patient_id =p.person_id 
 WHERE program_id =@mh_program_id and pp.voided = 0 and p.voided=0
 union all
-SELECT DISTINCT @site, pp.patient_id, patient_identifier(patient_id, '506add39-794f-11e8-9bcd-74e5f916c5ec') 'emr_id',  p.uuid,
-              initialProgramLocation(patient_id,@mh_program_id) 'emr_instancia',
+SELECT DISTINCT @site, pp.patient_id, null 'emr_id',  p.uuid,
+              null 'emr_instancia',
 			  concept_name(pp.outcome_concept_id,'es') as 'resultado_salud_mental' ,
 			  case when pp.outcome_concept_id =@lost_followup then 2
 			  when pp.outcome_concept_id =@transfered then 3
@@ -52,10 +83,12 @@ FROM patient_program pp
 INNER JOIN person p ON pp.patient_id =p.person_id and pp.voided = 0 and p.voided=0
 WHERE program_id =@mh_program_id and outcome_concept_id is not null 
 ;
+create index salud_mental_estatus_p on salud_mental_estatus(patient_id);
 
-update salud_mental_estatus t 
-set t.emr_instancia = loc_registered(t.patient_id)
-where t.emr_instancia is null;
+update salud_mental_estatus t
+inner join temp_mh_patients m on m.patient_id = t.patient_id
+set t.emr_id = m.emr_id,
+	t.emr_instancia = m.emr_instancia;
 
 -- -----------------------------------------
 
