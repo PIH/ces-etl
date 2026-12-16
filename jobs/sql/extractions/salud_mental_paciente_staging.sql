@@ -276,12 +276,18 @@ SET t.active =(
 );
 
 -- ------------- Indicators - asma -------------------------------------
-select program_id into @asthma from program p2 where concept_id = concept_From_mapping('PIH','12211'); 
-select program_id into @malnutrition from program p2 where concept_id = concept_From_mapping('PIH','2234'); 
-select program_id into @Diabetes from program p2 where concept_id = concept_From_mapping('PIH','6748'); 
-select program_id into @Epilepsy from program p2 where concept_id = concept_From_mapping('PIH','6851');
-select program_id into @Hypertension from program p2 where concept_id = concept_From_mapping('PIH','6846'); 
-select program_id into @ANC from program p2 where concept_id = concept_From_mapping('PIH','12002'); 
+set @asthma_program_concept = concept_from_mapping('PIH','12211');
+set @malnutrition_program_concept = concept_from_mapping('PIH','2234');
+set @diabetes_program_concept = concept_from_mapping('PIH','6748');
+set @epilepsy_program_concept = concept_from_mapping('PIH','6851');
+set @hypertension_program_concept = concept_from_mapping('PIH','6846');
+set @anc_program_concept = concept_from_mapping('PIH','12002');
+select program_id into @asthma from program p2 where concept_id = @asthma_program_concept; 
+select program_id into @malnutrition from program p2 where concept_id = @malnutrition_program_concept; 
+select program_id into @Diabetes from program p2 where concept_id = @diabetes_program_concept; 
+select program_id into @Epilepsy from program p2 where concept_id = @epilepsy_program_concept;
+select program_id into @Hypertension from program p2 where concept_id = @hypertension_program_concept; 
+select program_id into @ANC from program p2 where concept_id = @anc_program_concept; 
 
 UPDATE salud_mental_paciente t SET t.asthma=FALSE;
 UPDATE salud_mental_paciente t SET t.asthma=IF(mostRecentPatientProgramId(patient_id, @asthma) IS NOT NULL, TRUE, FALSE);
@@ -320,35 +326,60 @@ THEN TRUE ELSE FALSE END;
 
 SELECT concept_from_mapping('PIH','5096') INTO @next_visit; -- FROM concept WHERE uuid='3ce94df0-26fe-102b-80cb-0017a47871b2';
 
-UPDATE salud_mental_paciente t SET t.next_visit_obs_id=latest_obs_from_temp(patient_id,'PIH','5096');
+UPDATE salud_mental_paciente t SET t.next_visit_obs_id=latest_obs_from_temp_from_concept_id(patient_id,@next_visit);
 UPDATE salud_mental_paciente t SET t.date_next_appointment=value_datetime_from_temp(next_visit_obs_id);
+
+-- the diagnoses the indicators below look for
+set @pih_10633 = concept_from_mapping('PIH','10633');
+set @pih_11862 = concept_from_mapping('PIH','11862');
+set @pih_14367 = concept_from_mapping('PIH','14367');
+set @pih_207 = concept_from_mapping('PIH','207');
+set @pih_219 = concept_from_mapping('PIH','219');
+set @pih_2719 = concept_from_mapping('PIH','2719');
+set @pih_467 = concept_from_mapping('PIH','467');
+set @pih_6896 = concept_from_mapping('PIH','6896');
+set @pih_7197 = concept_from_mapping('PIH','7197');
+set @pih_7198 = concept_from_mapping('PIH','7198');
+set @pih_7513 = concept_from_mapping('PIH','7513');
+set @pih_7514 = concept_from_mapping('PIH','7514');
+set @pih_7943 = concept_from_mapping('PIH','7943');
+set @pih_7944 = concept_from_mapping('PIH','7944');
+set @pih_7945 = concept_from_mapping('PIH','7945');
+set @pih_7947 = concept_from_mapping('PIH','7947');
+set @pih_7949 = concept_from_mapping('PIH','7949');
+set @pih_7950 = concept_from_mapping('PIH','7950');
+set @pih_9330 = concept_from_mapping('PIH','9330');
+set @pih_9517 = concept_from_mapping('PIH','9517');
+set @pih_9518 = concept_from_mapping('PIH','9518');
+set @pih_9519 = concept_from_mapping('PIH','9519');
+set @pih_9520 = concept_from_mapping('PIH','9520');
 
 -- ------------- Indicators - psychosis -------------------------------------
 UPDATE salud_mental_paciente t SET t.psychosis  = FALSE;
 UPDATE salud_mental_paciente t SET t.psychosis  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','467',null) -- Schizophrenia
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','9519',null) -- Acute psychosis
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','219',null) -- psychosis
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','9520',null) -- Mania without psychotic symptoms
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','9518',null) -- Mania with psychotic symptoms
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_467,null) -- Schizophrenia
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9519,null) -- Acute psychosis
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_219,null) -- psychosis
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9520,null) -- Mania without psychotic symptoms
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9518,null) -- Mania with psychotic symptoms
                ;
 
 -- ------------- Indicators - mood disorder -------------------------------------
 UPDATE salud_mental_paciente t SET t.mood_disorder  = FALSE;
 UPDATE salud_mental_paciente t SET t.mood_disorder  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7947',null) -- bipolar disorder
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','207',null) -- depression
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7947,null) -- bipolar disorder
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_207,null) -- depression
                ;
 
 -- ------------- Indicators - anxiety -------------------------------------
 UPDATE salud_mental_paciente t SET t.anxiety  = FALSE;
 UPDATE salud_mental_paciente t SET t.anxiety  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','9330',null) -- panick attack
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','9517',null) -- generalised anxiety disorder
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','2719',null) -- anxiety
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7513',null) -- obsessive-compulsive disorder
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7950',null) -- acute stress reaction
-                OR answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7197',null)  -- post-traumatic stress disorder
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9330,null) -- panick attack
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9517,null) -- generalised anxiety disorder
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_2719,null) -- anxiety
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7513,null) -- obsessive-compulsive disorder
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7950,null) -- acute stress reaction
+                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7197,null)  -- post-traumatic stress disorder
                ;
 
 
@@ -356,90 +387,113 @@ UPDATE salud_mental_paciente t SET t.anxiety  =
 -- ------------- Indicators - adaptive disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.adaptive_disorders  = FALSE;
 UPDATE salud_mental_paciente t SET t.adaptive_disorders  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','14367',null)
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_14367,null)
                ;
 
 -- ------------- Indicators - dissociative disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.dissociative_disorders  = FALSE;
 UPDATE salud_mental_paciente t SET t.dissociative_disorders  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7945',null)
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7945,null)
                ;
 
 -- ------------- Indicators - psychosomatic disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.psychosomatic_disorders  = FALSE;
 UPDATE salud_mental_paciente t SET t.psychosomatic_disorders  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7198',null)
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7198,null)
                ;
               
 -- ------------- Indicators - eating disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.eating_disorders  = FALSE;
 UPDATE salud_mental_paciente t SET t.eating_disorders  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7944',null)
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7944,null)
                ;
 
 -- ------------- Indicators - personality disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.personality_disorders  = FALSE;
 UPDATE salud_mental_paciente t SET t.personality_disorders  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7943',null)
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7943,null)
                ;
 
 -- ------------- Indicators - conduct disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.conduct_disorders  = FALSE;
 UPDATE salud_mental_paciente t SET t.conduct_disorders  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7949',null) OR  -- conduct disorder
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','11862',null) -- attention deficit
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7949,null) OR  -- conduct disorder
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_11862,null) -- attention deficit
                ;
 -- ------------- Indicators - suicidal -------------------------------------
 UPDATE salud_mental_paciente t SET t.suicidal_ideation  = FALSE;
 UPDATE salud_mental_paciente t SET t.suicidal_ideation  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','10633',null) OR  -- suicidal thoughts
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','7514',null) -- attempted suicide
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_10633,null) OR  -- suicidal thoughts
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7514,null) -- attempted suicide
                ;
 
 -- ------------- Indicators - grief -------------------------------------
 UPDATE salud_mental_paciente t SET t.grief  = FALSE;
 UPDATE salud_mental_paciente t SET t.grief  = 
-				answerEverExists_from_temp(patient_id,'PIH','3064','PIH','6896',null) 
+				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_6896,null) 
                ;
 
--- ------------- PHQ-9 Score Data -------------------------------------
-              
-UPDATE salud_mental_paciente t 
-SET t.First_PHQ9_score = first_value_numeric_from_temp(t.patient_id,'PIH','11586');
+-- ------------- PHQ-9 and GAD-7 Score Data -------------------------------------
+-- each patient's first and last score by obs_datetime, then obs_id, picked in one grouped pass (P6, P7)
+set @phq9_score = concept_from_mapping('PIH','11586');
+set @gad7_score = concept_from_mapping('PIH','11733');
+
+drop temporary table if exists temp_score_obs;
+create temporary table temp_score_obs
+select person_id, concept_id, obs_id, obs_datetime, value_numeric
+from temp_obs
+where concept_id in (@phq9_score, @gad7_score);
+create index temp_score_obs_pcd on temp_score_obs(person_id, concept_id, obs_datetime);
+create index temp_score_obs_oi on temp_score_obs(obs_id);
+
+drop temporary table if exists temp_score_dates;
+create temporary table temp_score_dates
+select person_id, concept_id, min(obs_datetime) first_datetime, max(obs_datetime) last_datetime
+from temp_score_obs
+group by person_id, concept_id;
+create index temp_score_dates_pc on temp_score_dates(person_id, concept_id);
+
+drop temporary table if exists temp_score_first;
+create temporary table temp_score_first
+select d.person_id, d.concept_id, min(s.obs_id) obs_id
+from temp_score_dates d
+inner join temp_score_obs s on s.person_id = d.person_id and s.concept_id = d.concept_id and s.obs_datetime = d.first_datetime
+group by d.person_id, d.concept_id;
+create index temp_score_first_pc on temp_score_first(person_id, concept_id);
+
+drop temporary table if exists temp_score_last;
+create temporary table temp_score_last
+select d.person_id, d.concept_id, max(s.obs_id) obs_id
+from temp_score_dates d
+inner join temp_score_obs s on s.person_id = d.person_id and s.concept_id = d.concept_id and s.obs_datetime = d.last_datetime
+group by d.person_id, d.concept_id;
+create index temp_score_last_pc on temp_score_last(person_id, concept_id);
 
 UPDATE salud_mental_paciente t 
-SET t.Date_first_PHQ9 = first_obs_datetime_from_temp(t.patient_id,'PIH','11586');
-
-
-
-UPDATE salud_mental_paciente t 
-SET t.Date_most_recent_PHQ9 = last_obs_datetime_from_temp(t.patient_id,'PIH','11586');
-
+inner join temp_score_first f on f.person_id = t.patient_id and f.concept_id = @phq9_score
+inner join temp_score_obs o on o.obs_id = f.obs_id
+SET t.First_PHQ9_score = o.value_numeric,
+	t.Date_first_PHQ9 = o.obs_datetime;
 
 -- Most recent score must come from the latest screening, not the first (MEX-681)
 UPDATE salud_mental_paciente t 
-SET t.Most_recent_PHQ9 = last_value_numeric_from_temp(t.patient_id,'PIH','11586');
-
-
--- ------------- GAD-7 Score Data -------------------------------------
-
-UPDATE salud_mental_paciente t 
-SET t.First_GAD7_score = first_value_numeric_from_temp(t.patient_id,'PIH','11733');
-
+inner join temp_score_last l on l.person_id = t.patient_id and l.concept_id = @phq9_score
+inner join temp_score_obs o on o.obs_id = l.obs_id
+SET t.Most_recent_PHQ9 = o.value_numeric,
+	t.Date_most_recent_PHQ9 = o.obs_datetime;
 
 UPDATE salud_mental_paciente t 
-SET t.Date_first_GAD7 = first_obs_datetime_from_temp(t.patient_id,'PIH','11733');
-
-
-
-UPDATE salud_mental_paciente t 
-SET t.Date_most_recent_GAD7 = last_obs_datetime_from_temp(t.patient_id,'PIH','11733');
-
-
+inner join temp_score_first f on f.person_id = t.patient_id and f.concept_id = @gad7_score
+inner join temp_score_obs o on o.obs_id = f.obs_id
+SET t.First_GAD7_score = o.value_numeric,
+	t.Date_first_GAD7 = o.obs_datetime;
 
 -- Most recent score must come from the latest screening, not the first (MEX-681)
 UPDATE salud_mental_paciente t 
-SET t.Most_recent_GAD7 = last_value_numeric_from_temp(t.patient_id,'PIH','11733');
+inner join temp_score_last l on l.person_id = t.patient_id and l.concept_id = @gad7_score
+inner join temp_score_obs o on o.obs_id = l.obs_id
+SET t.Most_recent_GAD7 = o.value_numeric,
+	t.Date_most_recent_GAD7 = o.obs_datetime;
 
 -- ------------- PHQ-9 & GAD-7  Questions -------------------------------------
 
