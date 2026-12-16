@@ -229,7 +229,7 @@ select concept_from_mapping('PIH','1282') into @medName;
 
 drop table if exists temp_mh_medication_name_obs;
 create temporary table temp_mh_medication_name_obs
-(enc_rank int)
+(enc_rank int, instructions text, units double)
 select encounter_id encounter_id_src,
        obs_id,
        obs_group_id,
@@ -251,92 +251,101 @@ set t.enc_rank =
                 and (c.date_created < t.date_created
                      or (c.date_created = t.date_created and c.obs_id < t.obs_id))))) + 1;
 create index temp_mh_medication_name_obs_idx1 on temp_mh_medication_name_obs(encounter_id, enc_rank);
+create index temp_mh_medication_name_obs_idx2 on temp_mh_medication_name_obs(obs_group_id);
+
+-- instructions and units of each medication group: the group's latest entered obs (highest obs_id) of the question.
+-- The obs_from_group_id_*_from_temp() helpers used before failed (ERROR 1172) on a group with two such obs.
+set @med_instructions = concept_from_mapping('PIH','9072');
+set @med_units = concept_from_mapping('PIH','9071');
+drop temporary table if exists temp_mh_med_group_latest;
+create temporary table temp_mh_med_group_latest
+select obs_group_id, concept_id, max(obs_id) obs_id
+from temp_obs
+where obs_group_id is not null and concept_id in (@med_instructions, @med_units)
+group by obs_group_id, concept_id;
+create index temp_mh_med_group_latest_gc on temp_mh_med_group_latest(obs_group_id, concept_id);
+
+update temp_mh_medication_name_obs m
+inner join temp_mh_med_group_latest l on l.obs_group_id = m.obs_group_id and l.concept_id = @med_instructions
+inner join temp_obs o on o.obs_id = l.obs_id
+set m.instructions = o.value_text;
+
+update temp_mh_medication_name_obs m
+inner join temp_mh_med_group_latest l on l.obs_group_id = m.obs_group_id and l.concept_id = @med_units
+inner join temp_obs o on o.obs_id = l.obs_id
+set m.units = o.value_numeric;
 
 -- drug names by a join on drug_id: drugName() compares drug_id with a varchar, which can't use the primary key
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_1_obs_group_id = o.obs_group_id, e.medication_1_name = d.name
+set e.medication_1_obs_group_id = o.obs_group_id, e.medication_1_name = d.name,
+    e.medication_1_instructions = o.instructions, e.medication_1_units = o.units
 where o.enc_rank = 1;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_2_obs_group_id = o.obs_group_id, e.medication_2_name = d.name
+set e.medication_2_obs_group_id = o.obs_group_id, e.medication_2_name = d.name,
+    e.medication_2_instructions = o.instructions, e.medication_2_units = o.units
 where o.enc_rank = 2;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_3_obs_group_id = o.obs_group_id, e.medication_3_name = d.name
+set e.medication_3_obs_group_id = o.obs_group_id, e.medication_3_name = d.name,
+    e.medication_3_instructions = o.instructions, e.medication_3_units = o.units
 where o.enc_rank = 3;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_4_obs_group_id = o.obs_group_id, e.medication_4_name = d.name
+set e.medication_4_obs_group_id = o.obs_group_id, e.medication_4_name = d.name,
+    e.medication_4_instructions = o.instructions, e.medication_4_units = o.units
 where o.enc_rank = 4;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_5_obs_group_id = o.obs_group_id, e.medication_5_name = d.name
+set e.medication_5_obs_group_id = o.obs_group_id, e.medication_5_name = d.name,
+    e.medication_5_instructions = o.instructions, e.medication_5_units = o.units
 where o.enc_rank = 5;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_6_obs_group_id = o.obs_group_id, e.medication_6_name = d.name
+set e.medication_6_obs_group_id = o.obs_group_id, e.medication_6_name = d.name,
+    e.medication_6_instructions = o.instructions, e.medication_6_units = o.units
 where o.enc_rank = 6;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_7_obs_group_id = o.obs_group_id, e.medication_7_name = d.name
+set e.medication_7_obs_group_id = o.obs_group_id, e.medication_7_name = d.name,
+    e.medication_7_instructions = o.instructions, e.medication_7_units = o.units
 where o.enc_rank = 7;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_8_obs_group_id = o.obs_group_id, e.medication_8_name = d.name
+set e.medication_8_obs_group_id = o.obs_group_id, e.medication_8_name = d.name,
+    e.medication_8_instructions = o.instructions, e.medication_8_units = o.units
 where o.enc_rank = 8;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_9_obs_group_id = o.obs_group_id, e.medication_9_name = d.name
+set e.medication_9_obs_group_id = o.obs_group_id, e.medication_9_name = d.name,
+    e.medication_9_instructions = o.instructions, e.medication_9_units = o.units
 where o.enc_rank = 9;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
     left join drug d on d.drug_id = o.value_drug
-set e.medication_10_obs_group_id = o.obs_group_id, e.medication_10_name = d.name
+set e.medication_10_obs_group_id = o.obs_group_id, e.medication_10_name = d.name,
+    e.medication_10_instructions = o.instructions, e.medication_10_units = o.units
 where o.enc_rank = 10;
-
--- Once the medication names are established with the relevent groups, other group members can be added
-
-update salud_mental_encountero set medication_1_instructions = obs_from_group_id_value_text_from_temp(medication_1_obs_group_id, 'PIH', '9072');
-update salud_mental_encountero set medication_2_instructions = obs_from_group_id_value_text_from_temp(medication_2_obs_group_id, 'PIH', '9072');
-update salud_mental_encountero set medication_3_instructions = obs_from_group_id_value_text_from_temp(medication_3_obs_group_id, 'PIH', '9072');
-update salud_mental_encountero set medication_4_instructions = obs_from_group_id_value_text_from_temp(medication_4_obs_group_id, 'PIH', '9072');
-update salud_mental_encountero set medication_5_instructions = obs_from_group_id_value_text_from_temp(medication_5_obs_group_id, 'PIH', '9072');
-update salud_mental_encountero set medication_6_instructions = obs_from_group_id_value_text_from_temp(medication_6_obs_group_id, 'PIH', '9072');
-update salud_mental_encountero set medication_7_instructions = obs_from_group_id_value_text_from_temp(medication_7_obs_group_id, 'PIH', '9072');
-update salud_mental_encountero set medication_8_instructions = obs_from_group_id_value_text_from_temp(medication_8_obs_group_id, 'PIH', '9072');
-update salud_mental_encountero set medication_9_instructions = obs_from_group_id_value_text_from_temp(medication_9_obs_group_id, 'PIH', '9072');
-update salud_mental_encountero set medication_10_instructions = obs_from_group_id_value_text_from_temp(medication_10_obs_group_id, 'PIH', '9072');
-
-update salud_mental_encountero set medication_1_units = obs_from_group_id_value_numeric_from_temp(medication_1_obs_group_id, 'PIH', '9071');
-update salud_mental_encountero set medication_2_units = obs_from_group_id_value_numeric_from_temp(medication_2_obs_group_id, 'PIH', '9071');
-update salud_mental_encountero set medication_3_units = obs_from_group_id_value_numeric_from_temp(medication_3_obs_group_id, 'PIH', '9071');
-update salud_mental_encountero set medication_4_units = obs_from_group_id_value_numeric_from_temp(medication_4_obs_group_id, 'PIH', '9071');
-update salud_mental_encountero set medication_5_units = obs_from_group_id_value_numeric_from_temp(medication_5_obs_group_id, 'PIH', '9071');
-update salud_mental_encountero set medication_6_units = obs_from_group_id_value_numeric_from_temp(medication_6_obs_group_id, 'PIH', '9071');
-update salud_mental_encountero set medication_7_units = obs_from_group_id_value_numeric_from_temp(medication_7_obs_group_id, 'PIH', '9071');
-update salud_mental_encountero set medication_8_units = obs_from_group_id_value_numeric_from_temp(medication_8_obs_group_id, 'PIH', '9071');
-update salud_mental_encountero set medication_9_units = obs_from_group_id_value_numeric_from_temp(medication_9_obs_group_id, 'PIH', '9071');
-update salud_mental_encountero set medication_10_units = obs_from_group_id_value_numeric_from_temp(medication_10_obs_group_id, 'PIH', '9071');
 
 -- ---------------------------------------- Prenatal ---------------------------------------------------
 
