@@ -232,12 +232,17 @@ from encounter_provider ep
 inner join temp_consult t on t.encounter_id = ep.encounter_id
 where ep.voided = 0;
 create index temp_provider_names_p on temp_provider_names(provider_id);
+-- each provider's first name in one grouped pass, not a subquery into person_name per provider (P6)
+drop temporary table if exists temp_provider_first_name;
+create temporary table temp_provider_first_name (index (provider_id))
+select pv.provider_id, min(pn.person_name_id) person_name_id
+from temp_provider_names n
+inner join provider pv on pv.provider_id = n.provider_id
+inner join person_name pn on pn.person_id = pv.person_id and pn.voided = 0
+group by pv.provider_id;
 update temp_provider_names n
-set person_name_id = (
-	select pn.person_name_id from person_name pn
-	inner join provider pv on pn.person_id = pv.person_id
-	where pv.provider_id = n.provider_id and pn.voided = 0
-	order by pn.person_name_id limit 1);
+inner join temp_provider_first_name f on f.provider_id = n.provider_id
+set n.person_name_id = f.person_name_id;
 
 drop temporary table if exists temp_encounter_provider;
 create temporary table temp_encounter_provider
