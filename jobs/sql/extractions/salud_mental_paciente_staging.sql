@@ -186,6 +186,7 @@ SELECT DISTINCT patient_id,n.uuid person_uuid
 FROM patient_program pp 
 inner join person n on pp.patient_id = n.person_id
 WHERE program_id =@mh_program_id     
+and pp.voided = 0 and n.voided = 0
 ;
 
 create index salud_mental_paciente_i1 on salud_mental_paciente(patient_id);
