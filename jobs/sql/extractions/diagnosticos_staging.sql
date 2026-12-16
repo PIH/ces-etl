@@ -181,13 +181,29 @@ update temp_diagnoses t
 inner join temp_obs o on o.obs_group_id = t.obs_id and o.concept_id = @dx_certainty and o.value_coded = @first_time
 set t.first_time = 1;
 
--- ICD-10 code once per diagnosis concept (P6)
+-- ICD-10 code as retrieveICD10() gives it, in one grouped pass over the diagnosis concepts' mappings rather than a
+-- lookup per concept (P6): of the non-retired ICD-10-WHO terms, the lowest code mapped SAME-AS, else the lowest code
 drop temporary table if exists temp_icd10;
 create temporary table temp_icd10 (concept_id int(11), icd_10_code varchar(255));
 insert into temp_icd10 (concept_id)
 select distinct coded_dx_concept_id from temp_diagnoses where coded_dx_concept_id is not null;
 create index temp_icd10_c on temp_icd10(concept_id);
-update temp_icd10 set icd_10_code = retrieveICD10(concept_id);
+
+drop temporary table if exists temp_icd10_codes;
+create temporary table temp_icd10_codes (index (concept_id))
+select crm.concept_id,
+	min(if(cmt.uuid = '35543629-7d8c-11e1-909d-c80aa9edcf4e', crt.code, null)) same_as_code,
+	min(crt.code) any_code
+from temp_icd10 i
+inner join concept_reference_map crm on crm.concept_id = i.concept_id
+inner join concept_reference_term crt on crt.concept_reference_term_id = crm.concept_reference_term_id and crt.retired = 0
+inner join concept_reference_source crs on crs.concept_source_id = crt.concept_source_id and crs.retired = 0 and crs.name = 'ICD-10-WHO'
+inner join concept_map_type cmt on cmt.concept_map_type_id = crm.concept_map_type_id
+group by crm.concept_id;
+
+update temp_icd10 t
+inner join temp_icd10_codes c on c.concept_id = t.concept_id
+set t.icd_10_code = ifnull(c.same_as_code, c.any_code);
 
 update temp_diagnoses t
 inner join temp_icd10 i on i.concept_id = t.coded_dx_concept_id
