@@ -498,10 +498,12 @@ where concept_id = @dx
 group by encounter_id;
 create index temp_latest_dx_e on temp_latest_dx(encounter_id);
 
+-- in English: value_coded_name() ignored its locale argument and used the session's @locale
 update salud_mental_encountero e
 inner join temp_latest_dx l on l.encounter_id = e.encounter_id
 left join temp_marked_primary_dx m on m.encounter_id = e.encounter_id
-set e.primary_diagnosis = value_coded_name(coalesce(m.obs_id, l.obs_id), 'en');
+inner join temp_obs o on o.obs_id = coalesce(m.obs_id, l.obs_id)
+set e.primary_diagnosis = concept_name(o.value_coded, 'en');
 
 -- --------------------------------------- Final Select -----------------------------------------------------------------------------------------------------------------------------------------
 SELECT
