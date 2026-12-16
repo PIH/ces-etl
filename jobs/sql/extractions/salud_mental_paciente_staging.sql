@@ -207,35 +207,79 @@ UPDATE salud_mental_paciente t set most_recent_mhealth_enc_id=(
 	select x.encounter_id from temp_mh_consult_enc x
 	where x.patient_id = t.patient_id and x.type_name = 'Mental Health Consult'
 	order by x.encounter_datetime desc, x.encounter_id desc limit 1);
-UPDATE salud_mental_paciente set most_recent_mhealth_enc_date=encounter_date(most_recent_mhealth_enc_id);
+UPDATE salud_mental_paciente t
+inner join temp_mh_consult_enc x on x.patient_id = t.patient_id and x.encounter_id = t.most_recent_mhealth_enc_id
+set t.most_recent_mhealth_enc_date = x.encounter_datetime;
 UPDATE salud_mental_paciente t set most_recent_consult_enc_id=(
 	select x.encounter_id from temp_mh_consult_enc x
 	where x.patient_id = t.patient_id and x.type_name = 'Consult'
 	order by x.encounter_datetime desc, x.encounter_id desc limit 1);
-UPDATE salud_mental_paciente set most_recent_consult_enc_date=encounter_date(most_recent_consult_enc_id);
-UPDATE salud_mental_paciente set age = age_at_enc(patient_id,COALESCE(most_recent_mhealth_enc_id,most_recent_consult_enc_id));
-UPDATE salud_mental_paciente set gender = gender(patient_id);
-UPDATE salud_mental_paciente set dead = dead(patient_id);
-UPDATE salud_mental_paciente set death_date = death_date(patient_id);
+UPDATE salud_mental_paciente t
+inner join temp_mh_consult_enc x on x.patient_id = t.patient_id and x.encounter_id = t.most_recent_consult_enc_id
+set t.most_recent_consult_enc_date = x.encounter_datetime;
 
--- --------------- Mental Encounters Columns -------------------------------------
-UPDATE salud_mental_paciente SET mh_program_id=mostRecentPatientProgramId(patient_id, @mh_program_id);
-UPDATE salud_mental_paciente SET mh_enrolled=if(mh_program_id is null, FALSE, TRUE);
-				
+-- age at the latest of those encounters, and the person columns, by joins (P6)
+UPDATE salud_mental_paciente t
+inner join temp_mh_consult_enc x on x.patient_id = t.patient_id
+	and x.encounter_id = COALESCE(t.most_recent_mhealth_enc_id, t.most_recent_consult_enc_id)
+inner join person p on p.person_id = t.patient_id
+set t.age = TIMESTAMPDIFF(YEAR, p.birthdate, x.encounter_datetime);
 
 UPDATE salud_mental_paciente t
-SET t.number_mental_health_enc =(
-	SELECT count(*)
-	FROM temp_encounter
-	WHERE patient_id = t.Patient_id 
-	GROUP BY patient_id
-);
+inner join person p on p.person_id = t.patient_id
+set t.gender = if(p.voided = 0, p.gender, null),
+	t.dead = if(p.dead = 1, TRUE, FALSE),
+	t.death_date = p.death_date;
+
+-- --------------- Mental Encounters Columns -------------------------------------
+-- the latest MH enrollment, as mostRecentPatientProgramId(): latest date_enrolled, then patient_program_id (P6)
+drop temporary table if exists temp_mh_enrollments;
+create temporary table temp_mh_enrollments
+select patient_program_id, patient_id, date_enrolled, date_completed, outcome_concept_id
+from patient_program
+where program_id = @mh_program_id and voided = 0;
+create index temp_mh_enrollments_pd on temp_mh_enrollments(patient_id, date_enrolled);
+create index temp_mh_enrollments_pp on temp_mh_enrollments(patient_id, patient_program_id);
+
+drop temporary table if exists temp_mh_latest_enrolled;
+create temporary table temp_mh_latest_enrolled
+select patient_id, max(date_enrolled) date_enrolled
+from temp_mh_enrollments
+group by patient_id;
+create index temp_mh_latest_enrolled_p on temp_mh_latest_enrolled(patient_id);
+
+-- (a NULL date_enrolled sorts last, so it is picked only when the patient has no other)
+drop temporary table if exists temp_mh_latest_enrollment;
+create temporary table temp_mh_latest_enrollment
+select e.patient_id, max(e.patient_program_id) patient_program_id
+from temp_mh_enrollments e
+inner join temp_mh_latest_enrolled d on d.patient_id = e.patient_id
+	and (e.date_enrolled = d.date_enrolled or d.date_enrolled is null)
+group by e.patient_id;
+create index temp_mh_latest_enrollment_p on temp_mh_latest_enrollment(patient_id);
+
+UPDATE salud_mental_paciente t
+inner join temp_mh_latest_enrollment m on m.patient_id = t.patient_id
+SET t.mh_program_id = m.patient_program_id;
+UPDATE salud_mental_paciente SET mh_enrolled=if(mh_program_id is null, FALSE, TRUE);
+				
+drop temporary table if exists temp_encounter_count;
+create temporary table temp_encounter_count
+select patient_id, count(*) number_mental_health_enc
+from temp_encounter
+group by patient_id;
+create index temp_encounter_count_p on temp_encounter_count(patient_id);
+
+UPDATE salud_mental_paciente t
+inner join temp_encounter_count c on c.patient_id = t.patient_id
+SET t.number_mental_health_enc = c.number_mental_health_enc;
 
 
 -- ------------- Mental Health Enrollment Details -------------------------------------
 
 UPDATE salud_mental_paciente t 
-SET t.mental_health_enc_enroll_date=programStartDate(mh_program_id);
+inner join temp_mh_enrollments e on e.patient_id = t.patient_id and e.patient_program_id = t.mh_program_id
+SET t.mental_health_enc_enroll_date = e.date_enrolled;
 
 
 UPDATE salud_mental_paciente t 
@@ -245,27 +289,30 @@ SET t.mental_health_enc_enroll_date=date((
 	order by x.encounter_datetime asc, x.encounter_id asc limit 1))
 WHERE t.mental_health_enc_enroll_date IS NULL;
 
-UPDATE salud_mental_paciente t SET t.reg_location =loc_registered(patient_id);
+-- the location of the first registration encounter (lowest encounter_id), as loc_registered() (P6)
+SELECT encounter_type_id INTO @reg_etype_id FROM encounter_type et WHERE et.uuid = '873f968a-73a8-4f9c-ac78-9f4778b751b6';
+drop temporary table if exists temp_first_registration;
+create temporary table temp_first_registration
+select e.patient_id, min(e.encounter_id) encounter_id
+from encounter e
+inner join salud_mental_paciente s on s.patient_id = e.patient_id
+where e.encounter_type = @reg_etype_id and e.voided = 0
+group by e.patient_id;
+create index temp_first_registration_p on temp_first_registration(patient_id);
+
+UPDATE salud_mental_paciente t
+inner join temp_first_registration r on r.patient_id = t.patient_id
+inner join encounter e on e.encounter_id = r.encounter_id
+left join location l on l.location_id = e.location_id
+SET t.reg_location = l.name;
 
 
 -- ------------- Mental Health Program Status -------------------------------------
 
 UPDATE salud_mental_paciente t 
-SET t.recent_mental_status = (
-	select concept_name(pp.outcome_concept_id,'es')
-	from patient_program pp
-	where pp.patient_id=t.patient_id
-	AND pp.patient_program_id = t.mh_program_id
-);
-
-
-UPDATE salud_mental_paciente t 
-SET t.recent_mental_status_date = (
-	select date_completed
-	from patient_program pp
-	where pp.patient_id=t.patient_id
-	AND pp.patient_program_id = t.mh_program_id
-);
+inner join temp_mh_enrollments e on e.patient_id = t.patient_id and e.patient_program_id = t.mh_program_id
+SET t.recent_mental_status = concept_name(e.outcome_concept_id,'es'),
+	t.recent_mental_status_date = e.date_completed;
 
 
 -- ------------- Mental Health Active -------------------------------------
@@ -289,32 +336,29 @@ select program_id into @Epilepsy from program p2 where concept_id = @epilepsy_pr
 select program_id into @Hypertension from program p2 where concept_id = @hypertension_program_concept; 
 select program_id into @ANC from program p2 where concept_id = @anc_program_concept; 
 
-UPDATE salud_mental_paciente t SET t.asthma=FALSE;
-UPDATE salud_mental_paciente t SET t.asthma=IF(mostRecentPatientProgramId(patient_id, @asthma) IS NOT NULL, TRUE, FALSE);
+-- enrollments in each program, found in one grouped pass (P6)
+drop temporary table if exists temp_comorbidity_programs;
+create temporary table temp_comorbidity_programs
+select patient_id,
+	max(program_id = @asthma) asthma,
+	max(program_id = @malnutrition) malnutrition,
+	max(program_id = @Diabetes) diabetes,
+	max(program_id = @Epilepsy) epilepsy,
+	max(program_id = @Hypertension) hypertension
+from patient_program
+where voided = 0
+and program_id in (@asthma, @malnutrition, @Diabetes, @Epilepsy, @Hypertension)
+group by patient_id;
+create index temp_comorbidity_programs_p on temp_comorbidity_programs(patient_id);
 
-
--- ------------- Indicators - malnutrition -------------------------------------
-
-UPDATE salud_mental_paciente t SET t.malnutrition=FALSE;
-UPDATE salud_mental_paciente t SET t.malnutrition=IF(mostRecentPatientProgramId(patient_id, @malnutrition) IS NOT NULL, TRUE, FALSE);
-
-
--- ------------- Indicators - diabetes -------------------------------------
-
-UPDATE salud_mental_paciente t SET t.diabetes=FALSE;
-UPDATE salud_mental_paciente t SET t.diabetes=IF(mostRecentPatientProgramId(patient_id, @Diabetes) IS NOT NULL, TRUE, FALSE);
-
-
--- ------------- Indicators - epilepsy -------------------------------------
-
-UPDATE salud_mental_paciente t SET t.epilepsy=FALSE;
-UPDATE salud_mental_paciente t SET t.epilepsy=IF(mostRecentPatientProgramId(patient_id, @Epilepsy) IS NOT NULL, TRUE, FALSE);
-
--- ------------- Indicators - hypertension -------------------------------------
-
-UPDATE salud_mental_paciente t SET t.hypertension=FALSE;
-UPDATE salud_mental_paciente t SET t.hypertension=IF(mostRecentPatientProgramId(patient_id, @Hypertension) IS NOT NULL, TRUE, FALSE);
-
+UPDATE salud_mental_paciente t SET t.asthma=FALSE, t.malnutrition=FALSE, t.diabetes=FALSE, t.epilepsy=FALSE, t.hypertension=FALSE;
+UPDATE salud_mental_paciente t
+inner join temp_comorbidity_programs c on c.patient_id = t.patient_id
+SET t.asthma = IF(c.asthma = 1, TRUE, FALSE),
+	t.malnutrition = IF(c.malnutrition = 1, TRUE, FALSE),
+	t.diabetes = IF(c.diabetes = 1, TRUE, FALSE),
+	t.epilepsy = IF(c.epilepsy = 1, TRUE, FALSE),
+	t.hypertension = IF(c.hypertension = 1, TRUE, FALSE);
 
 -- ------------- Indicators - Comorbidity -------------------------------------
 
