@@ -373,6 +373,11 @@ set @lmp = concept_from_mapping('PIH','968');
 update salud_mental_encountero set estimated_delivery_date = date(date_add(obs_value_datetime_from_temp_using_concept_id(encounter_id, @lmp), interval 280 day))
 where prenatal_care = TRUE;
 
+-- Indicators: from the encounter's diagnoses (PIH 3064) only, as in encuentro_consulta_staging and
+-- salud_mental_paciente_staging, not from any obs answered with the concept
+
+set @dx = concept_from_mapping('PIH', '3064');
+
 -- -------------------------------------------- Indicators - psychosis ----------------------------------
 
 select concept_from_mapping('PIH','467') into @Schizophrenia;
@@ -382,7 +387,7 @@ select concept_from_mapping('PIH','9520') into @Mania_w_psychotic;
 
 update salud_mental_encountero set psychosis = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.psychosis = TRUE
-where o.value_coded in (@Schizophrenia, @psychosis, @Mania_wo_psychotic, @Mania_w_psychotic);
+where o.concept_id = @dx and o.value_coded in (@Schizophrenia, @psychosis, @Mania_wo_psychotic, @Mania_w_psychotic);
 
 -- -------------------------------------------- Indicators - mood disorder -------------------------------
 
@@ -392,7 +397,7 @@ select concept_from_mapping('PIH','9527') into @mood_changes;
 
 update salud_mental_encountero set mood_disorder = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.mood_disorder = TRUE
-where o.value_coded in (@bipolar_disorder, @depression, @mood_changes);
+where o.concept_id = @dx and o.value_coded in (@bipolar_disorder, @depression, @mood_changes);
 
 -- -------------------------------------------------------- Indicators - anxiety --------------------------
 
@@ -405,46 +410,47 @@ SELECT concept_id INTO @post_traumatic_stress FROM concept WHERE uuid='a31bbcf1-
 
 update salud_mental_encountero set anxiety = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.anxiety = TRUE
-where o.value_coded in (@panick_attack, @generalised_anxiety, @anxiety, @obsessive_compulsive_disorder, @acute_stress_reaction, @post_traumatic_stress);
+where o.concept_id = @dx and o.value_coded in (@panick_attack, @generalised_anxiety, @anxiety, @obsessive_compulsive_disorder, @acute_stress_reaction, @post_traumatic_stress);
 
 -- ---------------------------------------------------- Indicators - dissociative disorders ------------------
 
 SELECT concept_id INTO @dissociative_disorders FROM concept WHERE uuid='118883AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 update salud_mental_encountero set dissociative_disorders = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.dissociative_disorders = TRUE
-where o.value_coded in (@dissociative_disorders);
+where o.concept_id = @dx and o.value_coded in (@dissociative_disorders);
 
 -- ----------------------------------------------------- Indicators - psychosomatic disorders -----------------
 
 SELECT concept_id INTO @psychosomatic_disorders FROM concept WHERE uuid='489db96c-ef65-40d2-a96b-a2f0c59645fb';
 update salud_mental_encountero set psychosomatic_disorders = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.psychosomatic_disorders = TRUE
-where o.value_coded in (@psychosomatic_disorders);
+where o.concept_id = @dx and o.value_coded in (@psychosomatic_disorders);
 
 -- ---------------------------------------------------- Indicators - eating disorders ---------------------------
 
 SELECT concept_id INTO @eating_disorders FROM concept WHERE uuid='118764AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 update salud_mental_encountero set eating_disorders = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.eating_disorders = TRUE
-where o.value_coded in (@eating_disorders);
+where o.concept_id = @dx and o.value_coded in (@eating_disorders);
 
 -- ------------------------------------------------------- Indicators - personality disorders -------------------
 
 SELECT concept_id INTO @personality_disorders FROM concept WHERE uuid='114193AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 update salud_mental_encountero set personality_disorders = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.personality_disorders = TRUE
-where o.value_coded in (@personality_disorders);
+where o.concept_id = @dx and o.value_coded in (@personality_disorders);
 
 -- ----------------------------------------- Indicators - conduct disorders ----------------------------------------
 
 SELECT concept_id INTO @conduct_disorder FROM concept WHERE uuid='142513AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 SELECT concept_id INTO @attention_deficit FROM concept WHERE uuid='13cc6ea1-8379-4ec3-ab01-fce1deed31e3';
 SELECT concept_from_mapping('PIH','10607') into @autism;
-SELECT concept_id INTO @oppositional_deficit FROM concept WHERE uuid='142513AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+-- oppositional defiant disorder, as in salud_mental_paciente_staging (was the conduct disorder uuid again)
+set @oppositional_deficit = concept_from_mapping('PIH','20338');
 
 update salud_mental_encountero set conduct_disorders = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.conduct_disorders = TRUE
-where o.value_coded in (@conduct_disorder, @attention_deficit, @autism, @oppositional_deficit);
+where o.concept_id = @dx and o.value_coded in (@conduct_disorder, @attention_deficit, @autism, @oppositional_deficit);
 
 -- ------------------------------------------------- Indicators - suicidal -------------------------------------
 
@@ -453,19 +459,24 @@ SELECT concept_id INTO @attempted_suicide FROM concept WHERE uuid='148143AAAAAAA
 
 update salud_mental_encountero set suicidal_ideation = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.suicidal_ideation = TRUE
-where o.value_coded in (@suicidal_thoughts, @attempted_suicide);
+where o.concept_id = @dx and o.value_coded in (@suicidal_thoughts, @attempted_suicide);
 
 -- ----------------------------------------------  Indicators - grief & Adaptive_disorder ----------------------
 
 SELECT concept_id INTO @grief FROM concept WHERE uuid='121792AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
 update salud_mental_encountero set grief = FALSE, adaptive_disorders = FALSE;
-update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.grief = TRUE, adaptive_disorders = TRUE
-where o.value_coded in (@grief);
+update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.grief = TRUE
+where o.concept_id = @dx and o.value_coded in (@grief);
+
+-- adaptive disorders from their own diagnosis (PIH 14367), as in encuentro_consulta_staging and
+-- salud_mental_paciente_staging, not from grief
+set @adaptive_disorders = concept_from_mapping('PIH','14367');
+update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.adaptive_disorders = TRUE
+where o.concept_id = @dx and o.value_coded in (@adaptive_disorders);
 
 -- ------------------------------------ Diagnosis -------------------------------------------------------------------------------------------------------------------------------------------
 
-set @dx = concept_from_mapping('PIH', '3064');
 update salud_mental_encountero set diagnosis = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @dx, 'es');
 update salud_mental_encountero set diagnosis_en = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @dx, 'en');
 
