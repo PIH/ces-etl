@@ -151,11 +151,19 @@ update temp_identifiers set emr_id = patient_identifier(patient_id, '506add39-79
 update salud_mental_encountero e
 inner join temp_identifiers ti on ti.patient_id = e.patient_id
 set e.emr_id = ti.emr_id;
-update salud_mental_encountero set location = encounter_location_name(encounter_id);
-update salud_mental_encountero set age = age_at_enc(patient_id, encounter_id);
-update salud_mental_encountero set data_entry_person = username(data_entry_user_id);
-update salud_mental_encountero set mh_visit_date = visit_date(encounter_id);
-update salud_mental_encountero set provider_name = username(data_entry_user_id);
+
+-- location, age, visit date and user in one join, not a lookup function per row (P6)
+update salud_mental_encountero t
+inner join encounter e on e.encounter_id = t.encounter_id
+left join person p on p.person_id = t.patient_id
+left join location l on l.location_id = e.location_id
+left join visit v on v.visit_id = e.visit_id and v.voided = 0
+left join users u on u.user_id = t.data_entry_user_id
+set t.location = l.name,
+    t.age = TIMESTAMPDIFF(YEAR, p.birthdate, e.encounter_datetime),
+    t.data_entry_person = ifnull(u.username, u.system_id),
+    t.mh_visit_date = date(v.date_started),
+    t.provider_name = ifnull(u.username, u.system_id);
 
 -- Observation values.  We use a temporary table to first collect the obs relevant for these encounters for performance reasons
 
@@ -350,7 +358,16 @@ where o.enc_rank = 10;
 -- ---------------------------------------- Prenatal ---------------------------------------------------
 
 select program_id into @anc_program_id from program where uuid='d830a5c1-30a2-4943-93a0-f918772496ec';
-update salud_mental_encountero set prenatal_care = if(mostRecentPatientProgramId(patient_id, @anc_program_id) is null, FALSE, TRUE);
+-- patients with a (non-voided) ANC enrollment, found once (P6)
+drop temporary table if exists temp_anc_patients;
+create temporary table temp_anc_patients
+select distinct patient_id from patient_program where program_id = @anc_program_id and voided = 0;
+create index temp_anc_patients_p on temp_anc_patients(patient_id);
+
+update salud_mental_encountero set prenatal_care = FALSE;
+update salud_mental_encountero t
+inner join temp_anc_patients a on a.patient_id = t.patient_id
+set t.prenatal_care = TRUE;
 
 set @lmp = concept_from_mapping('PIH','968');
 update salud_mental_encountero set estimated_delivery_date = date(date_add(obs_value_datetime_from_temp_using_concept_id(encounter_id, @lmp), interval 280 day))
