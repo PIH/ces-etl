@@ -339,8 +339,7 @@ update salud_mental_encountero set prenatal_care = if(mostRecentPatientProgramId
 update salud_mental_encountero set estimated_delivery_date = date(date_add(obs_value_datetime_from_temp(encounter_id, 'PIH', '968'), interval 280 day))
 where prenatal_care = TRUE;
 
--- Indicators: from any obs of the encounter answered with the concept, as before. The mental health form records
--- diagnoses under PIH 10594 (Mental health diagnosis), not PIH 3064, so limiting them to 3064 would drop them.
+-- Indicators: from any obs of the encounter answered with the concept, as on master
 set @dx = concept_from_mapping('PIH', '3064');
 
 -- -------------------------------------------- Indicators - psychosis ----------------------------------
