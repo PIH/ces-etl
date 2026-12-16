@@ -373,7 +373,8 @@ SELECT concept_from_mapping('PIH','5096') INTO @next_visit; -- FROM concept WHER
 UPDATE salud_mental_paciente t SET t.next_visit_obs_id=latest_obs_from_temp_from_concept_id(patient_id,@next_visit);
 UPDATE salud_mental_paciente t SET t.date_next_appointment=value_datetime_from_temp(next_visit_obs_id);
 
--- the diagnoses the indicators below look for
+-- the diagnoses the indicators below look for. Each indicator is FALSE unless the patient has one of its
+-- diagnoses (answerEverExists_from_temp() returned NULL, not 0, when there was none, so they were NULL)
 set @pih_10633 = concept_from_mapping('PIH','10633');
 set @pih_11862 = concept_from_mapping('PIH','11862');
 set @pih_14367 = concept_from_mapping('PIH','14367');
@@ -400,82 +401,115 @@ set @pih_9520 = concept_from_mapping('PIH','9520');
 
 -- ------------- Indicators - psychosis -------------------------------------
 UPDATE salud_mental_paciente t SET t.psychosis  = FALSE;
-UPDATE salud_mental_paciente t SET t.psychosis  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_467,null) -- Schizophrenia
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9519,null) -- Acute psychosis
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_219,null) -- psychosis
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9520,null) -- Mania without psychotic symptoms
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9518,null) -- Mania with psychotic symptoms
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_467, -- Schizophrenia
+	@pih_9519, -- Acute psychosis
+	@pih_219, -- psychosis
+	@pih_9520, -- Mania without psychotic symptoms
+	@pih_9518) -- Mania with psychotic symptoms
+SET t.psychosis = TRUE;
 
 -- ------------- Indicators - mood disorder -------------------------------------
 UPDATE salud_mental_paciente t SET t.mood_disorder  = FALSE;
-UPDATE salud_mental_paciente t SET t.mood_disorder  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7947,null) -- bipolar disorder
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_207,null) -- depression
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_7947, -- bipolar disorder
+	@pih_207) -- depression
+SET t.mood_disorder = TRUE;
 
 -- ------------- Indicators - anxiety -------------------------------------
 UPDATE salud_mental_paciente t SET t.anxiety  = FALSE;
-UPDATE salud_mental_paciente t SET t.anxiety  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9330,null) -- panick attack
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_9517,null) -- generalised anxiety disorder
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_2719,null) -- anxiety
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7513,null) -- obsessive-compulsive disorder
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7950,null) -- acute stress reaction
-                OR answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7197,null)  -- post-traumatic stress disorder
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_9330, -- panick attack
+	@pih_9517, -- generalised anxiety disorder
+	@pih_2719, -- anxiety
+	@pih_7513, -- obsessive-compulsive disorder
+	@pih_7950, -- acute stress reaction
+	@pih_7197) -- post-traumatic stress disorder
+SET t.anxiety = TRUE;
 
 
 
 -- ------------- Indicators - adaptive disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.adaptive_disorders  = FALSE;
-UPDATE salud_mental_paciente t SET t.adaptive_disorders  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_14367,null)
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_14367)
+SET t.adaptive_disorders = TRUE;
 
 -- ------------- Indicators - dissociative disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.dissociative_disorders  = FALSE;
-UPDATE salud_mental_paciente t SET t.dissociative_disorders  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7945,null)
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_7945)
+SET t.dissociative_disorders = TRUE;
 
 -- ------------- Indicators - psychosomatic disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.psychosomatic_disorders  = FALSE;
-UPDATE salud_mental_paciente t SET t.psychosomatic_disorders  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7198,null)
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_7198)
+SET t.psychosomatic_disorders = TRUE;
               
 -- ------------- Indicators - eating disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.eating_disorders  = FALSE;
-UPDATE salud_mental_paciente t SET t.eating_disorders  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7944,null)
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_7944)
+SET t.eating_disorders = TRUE;
 
 -- ------------- Indicators - personality disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.personality_disorders  = FALSE;
-UPDATE salud_mental_paciente t SET t.personality_disorders  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7943,null)
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_7943)
+SET t.personality_disorders = TRUE;
 
 -- ------------- Indicators - conduct disorders -------------------------------------
 UPDATE salud_mental_paciente t SET t.conduct_disorders  = FALSE;
-UPDATE salud_mental_paciente t SET t.conduct_disorders  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7949,null) OR  -- conduct disorder
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_11862,null) -- attention deficit
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_7949, -- conduct disorder
+	@pih_11862) -- attention deficit
+SET t.conduct_disorders = TRUE;
 -- ------------- Indicators - suicidal -------------------------------------
 UPDATE salud_mental_paciente t SET t.suicidal_ideation  = FALSE;
-UPDATE salud_mental_paciente t SET t.suicidal_ideation  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_10633,null) OR  -- suicidal thoughts
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_7514,null) -- attempted suicide
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_10633, -- suicidal thoughts
+	@pih_7514) -- attempted suicide
+SET t.suicidal_ideation = TRUE;
 
 -- ------------- Indicators - grief -------------------------------------
 UPDATE salud_mental_paciente t SET t.grief  = FALSE;
-UPDATE salud_mental_paciente t SET t.grief  = 
-				answerEverExists_from_temp_using_concept_id(patient_id,@dx_concept_id,@pih_6896,null) 
-               ;
+UPDATE salud_mental_paciente t
+inner join temp_obs o on o.person_id = t.patient_id
+	and o.concept_id = @dx_concept_id
+	and o.value_coded in (
+	@pih_6896)
+SET t.grief = TRUE;
 
 -- ------------- PHQ-9 and GAD-7 Score Data -------------------------------------
 -- each patient's first and last score by obs_datetime, then obs_id, picked in one grouped pass (P6, P7)
