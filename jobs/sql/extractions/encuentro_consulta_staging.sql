@@ -708,6 +708,8 @@ inner join temp_obs_group_latest l on l.obs_group_id = t.primary_dx_obs_group_id
 inner join temp_obs o on o.obs_id = l.obs_id
 set primary_diagnosis = concept_name(o.value_coded,@locale);
 
+-- every diagnosis not in the primary group, including those of encounters with no primary group
+-- and those with no group (<> alone is never true when either group is NULL)
 set @pih_3064 = concept_from_mapping('PIH','3064');
 update temp_consult t
 set secondary_diagnosis = 
@@ -715,7 +717,7 @@ set secondary_diagnosis =
 from temp_obs o2 
 	where o2.encounter_id = t.encounter_id AND 
 	o2.concept_id = @pih_3064 AND
-	o2.obs_group_id <> primary_dx_obs_group_id
+	(t.primary_dx_obs_group_id is null or o2.obs_group_id is null or o2.obs_group_id <> t.primary_dx_obs_group_id)
 );
 
 set @pih_5096 = concept_from_mapping('PIH','5096');
