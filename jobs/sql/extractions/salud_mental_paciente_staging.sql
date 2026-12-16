@@ -382,8 +382,29 @@ THEN TRUE ELSE FALSE END;
 
 SELECT concept_from_mapping('PIH','5096') INTO @next_visit; -- FROM concept WHERE uuid='3ce94df0-26fe-102b-80cb-0017a47871b2';
 
-UPDATE salud_mental_paciente t SET t.next_visit_obs_id=latest_obs_from_temp_from_concept_id(patient_id,@next_visit);
-UPDATE salud_mental_paciente t SET t.date_next_appointment=value_datetime_from_temp(next_visit_obs_id);
+-- the latest next-visit obs as latest_obs_from_temp_from_concept_id() picked it (latest obs_datetime, then highest
+-- obs_id), in grouped passes over temp_obs rather than a lookup function per patient (P6)
+drop temporary table if exists temp_next_visit_latest_datetime;
+create temporary table temp_next_visit_latest_datetime (index (person_id, concept_id, obs_datetime))
+select person_id, concept_id, max(obs_datetime) obs_datetime
+from temp_obs
+where voided = 0 and concept_id = @next_visit
+group by person_id, concept_id;
+
+drop temporary table if exists temp_next_visit_latest_obs;
+create temporary table temp_next_visit_latest_obs (index (person_id, concept_id))
+select o.person_id, o.concept_id, max(o.obs_id) obs_id
+from temp_obs o
+inner join temp_next_visit_latest_datetime d on d.person_id = o.person_id and d.concept_id = o.concept_id and d.obs_datetime = o.obs_datetime
+where o.voided = 0
+group by o.person_id, o.concept_id;
+
+UPDATE salud_mental_paciente t
+INNER JOIN temp_next_visit_latest_obs l ON l.person_id = t.patient_id AND l.concept_id = @next_visit
+SET t.next_visit_obs_id = l.obs_id;
+UPDATE salud_mental_paciente t
+INNER JOIN temp_obs o ON o.obs_id = t.next_visit_obs_id
+SET t.date_next_appointment = o.value_datetime;
 
 -- the diagnoses the indicators below look for. Each indicator is FALSE unless the patient has one of its
 -- diagnoses (answerEverExists_from_temp() returned NULL, not 0, when there was none, so they were NULL)
@@ -608,8 +629,35 @@ select concept_from_mapping('PIH','13675') into @so_restless;
 select concept_from_mapping('PIH','13676') into @upset_easily;
 select concept_from_mapping('PIH','13677') into @feeling_scared;
 
+-- each patient's latest answer to each PHQ-9 and GAD-7 question as latest_value_coded_from_temp_of_concept_id()
+-- picked it (latest obs_datetime, then highest obs_id), in grouped passes over temp_obs rather than a lookup function
+-- per patient and question (P6)
+drop temporary table if exists temp_phq_gad_latest_datetime;
+create temporary table temp_phq_gad_latest_datetime (index (person_id, concept_id, obs_datetime))
+select person_id, concept_id, max(obs_datetime) obs_datetime
+from temp_obs
+where voided = 0 and concept_id in (@little_interest, @down_depressed, @hard_Failing_sleep, @feeling_tired, @eating_less, @failed_someone, @distract_easily,
+	@feels_slower, @suicidal_thoughts, @feel_nervous, @no_stop_worry, @worry_much, @diff_relaxing, @so_restless, @upset_easily,
+	@feeling_scared)
+group by person_id, concept_id;
+
+drop temporary table if exists temp_phq_gad_latest_obs;
+create temporary table temp_phq_gad_latest_obs (index (person_id, concept_id))
+select o.person_id, o.concept_id, max(o.obs_id) obs_id
+from temp_obs o
+inner join temp_phq_gad_latest_datetime d on d.person_id = o.person_id and d.concept_id = o.concept_id and d.obs_datetime = o.obs_datetime
+where o.voided = 0
+group by o.person_id, o.concept_id;
+
+drop temporary table if exists temp_phq_gad_answers;
+create temporary table temp_phq_gad_answers (index (person_id, concept_id))
+select l.person_id, l.concept_id, o.value_coded
+from temp_phq_gad_latest_obs l
+inner join temp_obs o on o.obs_id = l.obs_id;
+
 UPDATE salud_mental_paciente t 
-SET t.PHQ9_q1_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@little_interest);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @little_interest
+SET t.PHQ9_q1_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.PHQ9_q1 = CASE WHEN PHQ9_q1_value_coded=@never THEN 0
  	 						 WHEN PHQ9_q1_value_coded=@somedays THEN 1
@@ -618,7 +666,8 @@ SET t.PHQ9_q1 = CASE WHEN PHQ9_q1_value_coded=@never THEN 0
 	 						
 
 UPDATE salud_mental_paciente t 
-SET t.PHQ9_q2_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@down_depressed);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @down_depressed
+SET t.PHQ9_q2_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.PHQ9_q2 =         CASE WHEN PHQ9_q2_value_coded=@never THEN 0
  	 						 WHEN PHQ9_q2_value_coded=@somedays THEN 1
@@ -627,7 +676,8 @@ SET t.PHQ9_q2 =         CASE WHEN PHQ9_q2_value_coded=@never THEN 0
 	 						
 	 						
 UPDATE salud_mental_paciente t 
-SET t.PHQ9_q3_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@hard_Failing_sleep);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @hard_Failing_sleep
+SET t.PHQ9_q3_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.PHQ9_q3 =         CASE WHEN PHQ9_q3_value_coded=@never THEN 0
  	 						 WHEN PHQ9_q3_value_coded=@somedays THEN 1
@@ -636,7 +686,8 @@ SET t.PHQ9_q3 =         CASE WHEN PHQ9_q3_value_coded=@never THEN 0
 
 	 						
 UPDATE salud_mental_paciente t 
-SET t.PHQ9_q4_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@feeling_tired);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @feeling_tired
+SET t.PHQ9_q4_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.PHQ9_q4 =         CASE WHEN PHQ9_q4_value_coded=@never THEN 0
  	 						 WHEN PHQ9_q4_value_coded=@somedays THEN 1
@@ -644,7 +695,8 @@ SET t.PHQ9_q4 =         CASE WHEN PHQ9_q4_value_coded=@never THEN 0
 	 						 WHEN PHQ9_q4_value_coded=@daily THEN 3 END;
 					
 UPDATE salud_mental_paciente t 
-SET t.PHQ9_q5_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@eating_less);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @eating_less
+SET t.PHQ9_q5_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.PHQ9_q5 =         CASE WHEN PHQ9_q5_value_coded=@never THEN 0
  	 						 WHEN PHQ9_q5_value_coded=@somedays THEN 1
@@ -653,7 +705,8 @@ SET t.PHQ9_q5 =         CASE WHEN PHQ9_q5_value_coded=@never THEN 0
 
 	 						
 UPDATE salud_mental_paciente t 
-SET t.PHQ9_q6_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@failed_someone);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @failed_someone
+SET t.PHQ9_q6_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.PHQ9_q6 =         CASE WHEN PHQ9_q6_value_coded=@never THEN 0
  	 						 WHEN PHQ9_q6_value_coded=@somedays THEN 1
@@ -661,7 +714,8 @@ SET t.PHQ9_q6 =         CASE WHEN PHQ9_q6_value_coded=@never THEN 0
 	 						 WHEN PHQ9_q6_value_coded=@daily THEN 3 END;
 					
 UPDATE salud_mental_paciente t 
-SET t.PHQ9_q7_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@distract_easily);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @distract_easily
+SET t.PHQ9_q7_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.PHQ9_q7 =         CASE WHEN PHQ9_q7_value_coded=@never THEN 0
  	 						 WHEN PHQ9_q7_value_coded=@somedays THEN 1
@@ -669,7 +723,8 @@ SET t.PHQ9_q7 =         CASE WHEN PHQ9_q7_value_coded=@never THEN 0
 	 						 WHEN PHQ9_q7_value_coded=@daily THEN 3 END;
 
 UPDATE salud_mental_paciente t 
-SET t.PHQ9_q8_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@feels_slower);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @feels_slower
+SET t.PHQ9_q8_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.PHQ9_q8 =         CASE WHEN PHQ9_q8_value_coded=@never THEN 0
  	 						 WHEN PHQ9_q8_value_coded=@somedays THEN 1
@@ -678,7 +733,8 @@ SET t.PHQ9_q8 =         CASE WHEN PHQ9_q8_value_coded=@never THEN 0
 	 						
 
 UPDATE salud_mental_paciente t 
-SET t.PHQ9_q9_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@suicidal_thoughts);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @suicidal_thoughts
+SET t.PHQ9_q9_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.PHQ9_q9 =         CASE WHEN PHQ9_q9_value_coded=@never THEN 0
  	 						 WHEN PHQ9_q9_value_coded=@somedays THEN 1
@@ -687,7 +743,8 @@ SET t.PHQ9_q9 =         CASE WHEN PHQ9_q9_value_coded=@never THEN 0
 	 						
 	 						
 UPDATE salud_mental_paciente t 
-SET t.GAD7_q1_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@feel_nervous);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @feel_nervous
+SET t.GAD7_q1_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.GAD7_q1 =         CASE WHEN GAD7_q1_value_coded=@never THEN 0
  	 						 WHEN GAD7_q1_value_coded=@somedays THEN 1
@@ -695,7 +752,8 @@ SET t.GAD7_q1 =         CASE WHEN GAD7_q1_value_coded=@never THEN 0
 	 						 WHEN GAD7_q1_value_coded=@daily THEN 3 END;
 
 UPDATE salud_mental_paciente t 
-SET t.GAD7_q2_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@no_stop_worry);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @no_stop_worry
+SET t.GAD7_q2_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.GAD7_q2 =         CASE WHEN GAD7_q2_value_coded=@never THEN 0
  	 						 WHEN GAD7_q2_value_coded=@somedays THEN 1
@@ -704,7 +762,8 @@ SET t.GAD7_q2 =         CASE WHEN GAD7_q2_value_coded=@never THEN 0
 	 						
 			
 UPDATE salud_mental_paciente t 
-SET t.GAD7_q3_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@worry_much);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @worry_much
+SET t.GAD7_q3_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.GAD7_q3 =         CASE WHEN GAD7_q3_value_coded=@never THEN 0
  	 						 WHEN GAD7_q3_value_coded=@somedays THEN 1
@@ -713,7 +772,8 @@ SET t.GAD7_q3 =         CASE WHEN GAD7_q3_value_coded=@never THEN 0
 
 	 						
 UPDATE salud_mental_paciente t 
-SET t.GAD7_q4_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@diff_relaxing);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @diff_relaxing
+SET t.GAD7_q4_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.GAD7_q4 =         CASE WHEN GAD7_q4_value_coded=@never THEN 0
  	 						 WHEN GAD7_q4_value_coded=@somedays THEN 1
@@ -722,7 +782,8 @@ SET t.GAD7_q4 =         CASE WHEN GAD7_q4_value_coded=@never THEN 0
 
 	 						
 UPDATE salud_mental_paciente t 
-SET t.GAD7_q5_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@so_restless);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @so_restless
+SET t.GAD7_q5_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.GAD7_q5 =         CASE WHEN GAD7_q5_value_coded=@never THEN 0
  	 						 WHEN GAD7_q5_value_coded=@somedays THEN 1
@@ -730,7 +791,8 @@ SET t.GAD7_q5 =         CASE WHEN GAD7_q5_value_coded=@never THEN 0
 	 						 WHEN GAD7_q5_value_coded=@daily THEN 3 END;
 
 UPDATE salud_mental_paciente t 
-SET t.GAD7_q6_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@upset_easily);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @upset_easily
+SET t.GAD7_q6_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.GAD7_q6 =         CASE WHEN GAD7_q6_value_coded=@never THEN 0
  	 						 WHEN GAD7_q6_value_coded=@somedays THEN 1
@@ -739,7 +801,8 @@ SET t.GAD7_q6 =         CASE WHEN GAD7_q6_value_coded=@never THEN 0
 	 						
 	 						
 UPDATE salud_mental_paciente t 
-SET t.GAD7_q7_value_coded = latest_value_coded_from_temp_of_concept_id(t.patient_id,@feeling_scared);
+INNER JOIN temp_phq_gad_answers a ON a.person_id = t.patient_id AND a.concept_id = @feeling_scared
+SET t.GAD7_q7_value_coded = a.value_coded;
 UPDATE salud_mental_paciente t 
 SET t.GAD7_q7 =         CASE WHEN GAD7_q7_value_coded=@never THEN 0
  	 						 WHEN GAD7_q7_value_coded=@somedays THEN 1
