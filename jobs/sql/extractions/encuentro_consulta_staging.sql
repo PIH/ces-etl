@@ -262,6 +262,10 @@ select p.program_id into @epilepsyProgId from program p where uuid = '69e6a46d-6
 select p.program_id into @ancProgId from program p where uuid = 'd830a5c1-30a2-4943-93a0-f918772496ec';
 select p.program_id into @heartsProgId from program p where uuid = '6cceab45-756f-427b-b2da-0e469d4a87e0';
 
+-- 0 unless an enrollment matches below: the inner joins never reach the 0 of if(... is null, 0, 1)
+update temp_consult set diabetes = 0, hypertension = 0, asthma = 0, mental_health = 0, epilepsy = 0,
+	prenatal_care = 0, malnutrition = 0, hearts = 0;
+
 update temp_consult t
 inner join patient_program pp on pp.patient_id  = t.patient_id
 	and date(t.encounter_date) >= date(pp.date_enrolled) and (date(t.encounter_date) <= date(pp.date_completed) or pp.date_completed is null) and pp.voided = 0 
@@ -396,6 +400,7 @@ set foot_exam = concept_name(o.value_coded,@locale);
 
 set @pih_7412 = concept_from_mapping('PIH','7412');
 set @pih_1065 = concept_from_mapping('PIH','1065');
+update temp_consult set hypoglycemia_symptoms = 0;
 update temp_consult t 
 inner join temp_obs o on o.encounter_id = t.encounter_id
 	and concept_id = @pih_7412 
@@ -576,6 +581,7 @@ set blood_type = concept_name(o.value_coded,@locale);
 
 set @pih_10156 = concept_from_mapping('PIH','10156');
 set @pih_781 = concept_from_mapping('PIH','781');
+update temp_consult set vaccine_dtp = 0;
 update temp_consult t 
 inner join temp_obs o on o.encounter_id = t.encounter_id
 	and concept_id = @pih_10156 
@@ -763,7 +769,10 @@ inner join temp_obs_latest l on l.encounter_id = t.encounter_id and l.concept_id
 inner join temp_obs o on o.obs_id = l.obs_id
 set diagnosis_change_ultrasound = if(o.value_coded = @yes,1,if(o.value_coded = @no,0,null));
 
--- medication columns
+-- medication columns: 0 unless the encounter has the drug (the inner joins below never set 0)
+update temp_consult set birth_control_pills = 0, 1month_injection = 0, 2month_injection = 0, 3month_injection = 0,
+	implant = 0, birth_control_patch = 0, emergency_birth_control = 0, iud_copper = 0, iud_mirena = 0, condoms = 0,
+	mifepristone = 0, misoprostol = 0, iron_dextran = 0;
 
 select drug_id into @ces_levonorgestrel_etinilestradiol from drug  where uuid = 'e24bfc91-043e-4bc7-81df-64af00ee8193';
 select drug_id into @ssa_levonorgestrel03mg  from drug  where uuid = '2f97e964-3fbc-4da6-a619-d7ad5c95e391';
