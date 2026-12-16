@@ -272,12 +272,6 @@ SET cp.municipilty = a.county_district,
 
 -- ---------------------------- civil_status and other regsteration flags -------------------------------------------
 
--- UPDATE ces_patients cp 
--- SET cp.Indigenous = (
---  SELECT Indigenous
---  FROM patient_flag_ind 
---  WHERE person_id=cp.patient_id);
-
 UPDATE ces_patients cp 
 inner join patient_flag tmp on tmp.person_id=cp.patient_id
 SET cp.Indigenous = tmp.Indigenous,
@@ -288,44 +282,11 @@ cp.active_case_finding=tmp.case_finding,
 cp.migrant=tmp.Immigrant,
 cp.education=tmp.education;
 
--- UPDATE ces_patients cp 
--- SET cp.Disability = (SELECT disability FROM patient_flag WHERE person_id=cp.patient_id);
--- 
--- UPDATE ces_patients cp 
--- SET cp.civil_status = (SELECT civil_status FROM patient_flag WHERE person_id=cp.patient_id);
-
-
--- UPDATE ces_patients cp 
--- SET cp.occupation = (SELECT occupation FROM patient_flag WHERE person_id=cp.patient_id);
-
--- UPDATE ces_patients cp 
--- SET cp.active_case_finding = (SELECT case_finding FROM patient_flag WHERE person_id=cp.patient_id);
-
--- UPDATE ces_patients cp 
--- SET cp.migrant = (SELECT Immigrant FROM patient_flag WHERE person_id=cp.patient_id);
-
--- UPDATE ces_patients cp 
--- SET cp.education = (SELECT education FROM patient_flag WHERE person_id=cp.patient_id);
-
 -- ################## update height and wegiht ###############################################################################
--- UPDATE ces_patients cp
--- SET cp.recent_height = (
--- SELECT height
--- FROM last_patient_height
--- WHERE person_id =cp.patient_id 
--- );
-
 UPDATE ces_patients cp 
 inner join last_patient_height tmp on tmp.person_id=cp.patient_id
 SET cp.recent_height = tmp.height;
 
-
--- UPDATE ces_patients cp
--- SET cp.recent_weight = (
--- SELECT weight 
--- FROM last_patient_weight 
--- WHERE person_id =cp.patient_id 
--- );
 
 UPDATE ces_patients cp 
 inner join last_patient_weight tmp on tmp.person_id=cp.patient_id
@@ -336,13 +297,6 @@ CREATE TEMPORARY TABLE patient_bmi AS
 	SELECT patient_id ,CASE WHEN cp2.recent_height IS NULL THEN NULL ELSE (cp2.recent_weight/NULLIF((cp2.recent_height/100) * (cp2.recent_height/100), 0))END AS bmi
 	FROM ces_patients cp2;
 create index patient_bmi_p on patient_bmi(patient_id);
-
--- UPDATE ces_patients cp 
--- SET cp.recent_bmi = (
--- 	SELECT round(bmi,2)
--- 	FROM patient_bmi
--- 	WHERE patient_id = cp.patient_id 
--- );
 
 UPDATE ces_patients cp 
 inner join patient_bmi tmp on tmp.patient_id=cp.patient_id
