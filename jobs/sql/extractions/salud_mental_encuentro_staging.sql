@@ -184,35 +184,42 @@ update temp_obs set value_numeric = 1 where value_coded = @somedays;
 update temp_obs set value_numeric = 2 where value_coded = @morethanhalf;
 update temp_obs set value_numeric = 3 where value_coded = @daily;
 
-update salud_mental_encountero set PHQ9_q1 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13661');
-update salud_mental_encountero set PHQ9_q2 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13662');
-update salud_mental_encountero set PHQ9_q3 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13663');
-update salud_mental_encountero set PHQ9_q4 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13664');
-update salud_mental_encountero set PHQ9_q5 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13665');
-update salud_mental_encountero set PHQ9_q6 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13666');
-update salud_mental_encountero set PHQ9_q7 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13667');
-update salud_mental_encountero set PHQ9_q8 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13668');
-update salud_mental_encountero set PHQ9_q9 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13669');
+update salud_mental_encountero set PHQ9_q1 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq1);
+update salud_mental_encountero set PHQ9_q2 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq2);
+update salud_mental_encountero set PHQ9_q3 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq3);
+update salud_mental_encountero set PHQ9_q4 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq4);
+update salud_mental_encountero set PHQ9_q5 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq5);
+update salud_mental_encountero set PHQ9_q6 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq6);
+update salud_mental_encountero set PHQ9_q7 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq7);
+update salud_mental_encountero set PHQ9_q8 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq8);
+update salud_mental_encountero set PHQ9_q9 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phq9);
 
-update salud_mental_encountero set GAD7_q1 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13671');
-update salud_mental_encountero set GAD7_q2 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13672');
-update salud_mental_encountero set GAD7_q3 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13673');
-update salud_mental_encountero set GAD7_q4 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13674');
-update salud_mental_encountero set GAD7_q5 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13675');
-update salud_mental_encountero set GAD7_q6 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13676');
-update salud_mental_encountero set GAD7_q7 = obs_value_numeric_from_temp(encounter_id, 'PIH', '13677');
+update salud_mental_encountero set GAD7_q1 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq1);
+update salud_mental_encountero set GAD7_q2 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq2);
+update salud_mental_encountero set GAD7_q3 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq3);
+update salud_mental_encountero set GAD7_q4 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq4);
+update salud_mental_encountero set GAD7_q5 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq5);
+update salud_mental_encountero set GAD7_q6 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq6);
+update salud_mental_encountero set GAD7_q7 = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gdq7);
 
-update salud_mental_encountero set PHQ9_score = obs_value_numeric_from_temp(encounter_id, 'PIH', '11586');
-update salud_mental_encountero set GAD7_score = obs_value_numeric_from_temp(encounter_id, 'PIH', '11733');
+update salud_mental_encountero set PHQ9_score = obs_value_numeric_from_temp_using_concept_id(encounter_id, @phqscore);
+update salud_mental_encountero set GAD7_score = obs_value_numeric_from_temp_using_concept_id(encounter_id, @gadscore);
 
 -- ############## Observations ###################################
 
-update salud_mental_encountero set visit_Reason = obs_value_coded_list_from_temp(encounter_id, 'PIH', '6189', 'en');
-update salud_mental_encountero set analysis_notes = obs_value_text_from_temp(encounter_id, 'PIH', '1364');
-update salud_mental_encountero set case_notes = obs_value_text_from_temp(encounter_id, 'PIH', '1336');
-update salud_mental_encountero set Treatment_plan = obs_value_text_from_temp(encounter_id, 'PIH', '10534');
-update salud_mental_encountero set lab_tests_ordered = obs_value_text_from_temp(encounter_id, 'PIH', '11762');
-update salud_mental_encountero set next_appointment = date(obs_value_datetime_from_temp(encounter_id, 'PIH', '5096'));
+set @visit_reason = concept_from_mapping('PIH','6189');
+set @analysis_notes = concept_from_mapping('PIH','1364');
+set @case_notes = concept_from_mapping('PIH','1336');
+set @treatment_plan = concept_from_mapping('PIH','10534');
+set @lab_tests = concept_from_mapping('PIH','11762');
+set @next_appointment = concept_from_mapping('PIH','5096');
+
+update salud_mental_encountero set visit_Reason = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @visit_reason, 'en');
+update salud_mental_encountero set analysis_notes = obs_value_text_from_temp_using_concept_id(encounter_id, @analysis_notes);
+update salud_mental_encountero set case_notes = obs_value_text_from_temp_using_concept_id(encounter_id, @case_notes);
+update salud_mental_encountero set Treatment_plan = obs_value_text_from_temp_using_concept_id(encounter_id, @treatment_plan);
+update salud_mental_encountero set lab_tests_ordered = obs_value_text_from_temp_using_concept_id(encounter_id, @lab_tests);
+update salud_mental_encountero set next_appointment = date(obs_value_datetime_from_temp_using_concept_id(encounter_id, @next_appointment));
 
 -- ############# Medications #####################################
 
@@ -336,7 +343,8 @@ update salud_mental_encountero set medication_10_units = obs_from_group_id_value
 select program_id into @anc_program_id from program where uuid='d830a5c1-30a2-4943-93a0-f918772496ec';
 update salud_mental_encountero set prenatal_care = if(mostRecentPatientProgramId(patient_id, @anc_program_id) is null, FALSE, TRUE);
 
-update salud_mental_encountero set estimated_delivery_date = date(date_add(obs_value_datetime_from_temp(encounter_id, 'PIH', '968'), interval 280 day))
+set @lmp = concept_from_mapping('PIH','968');
+update salud_mental_encountero set estimated_delivery_date = date(date_add(obs_value_datetime_from_temp_using_concept_id(encounter_id, @lmp), interval 280 day))
 where prenatal_care = TRUE;
 
 -- -------------------------------------------- Indicators - psychosis ----------------------------------
@@ -431,8 +439,9 @@ where o.value_coded in (@grief);
 
 -- ------------------------------------ Diagnosis -------------------------------------------------------------------------------------------------------------------------------------------
 
-update salud_mental_encountero set diagnosis = obs_value_coded_list_from_temp(encounter_id, 'PIH', '3064', 'es');
-update salud_mental_encountero set diagnosis_en = obs_value_coded_list_from_temp(encounter_id, 'PIH', '3064', 'en');
+set @dx = concept_from_mapping('PIH', '3064');
+update salud_mental_encountero set diagnosis = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @dx, 'es');
+update salud_mental_encountero set diagnosis_en = obs_value_coded_list_from_temp_using_concept_id(encounter_id, @dx, 'en');
 
 -- primary diagnosis: as in encuentro_consulta, the diagnosis in the group marked primary (PIH 7537 = PIH 7534),
 -- else the latest entered diagnosis of the encounter (highest obs_id)
