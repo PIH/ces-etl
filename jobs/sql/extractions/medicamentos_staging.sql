@@ -64,8 +64,9 @@ create index temp_medications_ei on temp_medications(encounter_id);
 
 update temp_medications t
 inner join encounter e on t.encounter_id = e.encounter_id 
-set encounter_location = location_name(e.location_id),
-	encounter_uuid = uuid,
+left join location l on l.location_id = e.location_id
+set encounter_location = l.name,
+	encounter_uuid = e.uuid,
 	encounter_date = e.encounter_datetime ;
 
 update temp_medications t

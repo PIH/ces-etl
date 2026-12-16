@@ -61,7 +61,8 @@ set t.visit_type = vt.name;
 
 -- locations
 update temp_visits tv 
-set tv.visit_location = location_name(location_id);
+inner join location l on l.location_id = tv.location_id
+set tv.visit_location = l.name;
 
 -- user entered
 DROP TEMPORARY TABLE IF EXISTS temp_users;

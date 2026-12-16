@@ -30,7 +30,7 @@ index_desc int
 insert into programas(site,patient_id,patient_program_uuid, emr_instance,program,program_id,date_created,date_enrolled,date_completed,last_updated, status)
 select  @site, pp.patient_id,
 		pp.uuid,
-		location_name(pp.location_id) emr_instance,
+		l.name emr_instance,
 		p.name program,
 		pp.program_id,
 		pp.date_created,
@@ -40,6 +40,7 @@ select  @site, pp.patient_id,
 		cn.name status
 		from patient_program pp
 left outer join program p on pp.program_id =p.program_id 
+left outer join location l on l.location_id = pp.location_id
 left outer join concept_name cn on pp.outcome_concept_id = cn.concept_id and cn.voided=0 and cn.locale='en' and cn.locale_preferred=1
 where pp.voided=0;
 
