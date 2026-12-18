@@ -47,39 +47,40 @@ update programas t
 inner join person p on p.person_id = t.patient_id
 set t.person_uuid = p.uuid;
 
+-- emr_id, once per patient: preferred, then latest created (patient_identifier())
+drop temporary table if exists temp_identifiers;
+create temporary table temp_identifiers (patient_id int(11), emr_id varchar(50));
+insert into temp_identifiers (patient_id)
+select distinct patient_id from programas;
+create index temp_identifiers_p on temp_identifiers(patient_id);
+update temp_identifiers set emr_id = patient_identifier(patient_id,'506add39-794f-11e8-9bcd-74e5f916c5ec');
+
 update programas t 
-set emr_id = (
-select distinct identifier
-from patient_identifier 
-where identifier_type = @identifier_type
-and voided = 0
-and patient_id = t.patient_id
-and preferred=1);
+inner join temp_identifiers ti on ti.patient_id = t.patient_id
+set t.emr_id = ti.emr_id;
 
 
-update programas p
-set hearts = (
-select   max(case when o.concept_id=concept_from_mapping('PIH','13705') or o.concept_id=concept_from_mapping('PIH','13703') then true else false end)
-from obs o 
-left outer join concept_name cn on o.concept_id =cn.concept_id 
-where person_id=p.patient_id
-and cast(o.obs_datetime as date) between cast(p.date_enrolled as date) and COALESCE(p.date_completed, CURRENT_DATE()) 
-and cn.locale='en'
-and cn.voided=0
-and o.voided=0)
-where p.program_id=@hypertension;
+set @hearts_1 = concept_from_mapping('PIH','13705');
+set @hearts_2 = concept_from_mapping('PIH','13703');
+
+drop temporary table if exists temp_hearts_obs;
+create temporary table temp_hearts_obs
+select person_id, cast(obs_datetime as date) obs_date
+from obs
+where concept_id in (@hearts_1, @hearts_2)
+and voided = 0;
+create index temp_hearts_obs_pd on temp_hearts_obs(person_id, obs_date);
 
 update programas p
 set hearts_date = (
-select  min(cast(o.obs_datetime as date))
-from obs o 
-left outer join concept_name cn on o.concept_id =cn.concept_id 
-where person_id=p.patient_id
-and cast(o.obs_datetime as date) between cast(p.date_enrolled as date)  and COALESCE(p.date_completed, CURRENT_DATE()) 
-and (o.concept_id=concept_from_mapping('PIH','13705') or o.concept_id=concept_from_mapping('PIH','13703'))
-and cn.locale='en'
-and cn.voided=0
-and o.voided=0)
+select  min(o.obs_date)
+from temp_hearts_obs o 
+where o.person_id=p.patient_id
+and o.obs_date between cast(p.date_enrolled as date)  and COALESCE(p.date_completed, CURRENT_DATE()))
+where p.program_id=@hypertension;
+
+update programas p
+set hearts = if(hearts_date is null, false, true)
 where p.program_id=@hypertension;
     
 select 

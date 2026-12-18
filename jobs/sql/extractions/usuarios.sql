@@ -25,7 +25,9 @@ SELECT      u.user_id,
             if(u.retired, false, true),
             u.date_created,
             username(u.creator),
-            (select provider_role_name(p.provider_role_id) from provider p where p.person_id = u.person_id),
+            -- one provider per user: a non-retired one first, then the latest created (highest provider_id)
+            (select provider_role_name(p.provider_role_id) from provider p where p.person_id = u.person_id
+             order by p.retired, p.provider_id desc limit 1),
             u.email
 FROM        users u
 ;

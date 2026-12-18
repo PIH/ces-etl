@@ -26,7 +26,6 @@ CREATE TEMPORARY TABLE temp_diagnoses
 
 insert into temp_diagnoses (
 	patient_id,
-	emr_id,
 	encounter_id,
 	obs_id,
 	obs_uuid,
@@ -34,7 +33,6 @@ insert into temp_diagnoses (
 )
 select 
 	o.person_id,
-	patient_identifier(o.person_id,'506add39-794f-11e8-9bcd-74e5f916c5ec'),
 	o.encounter_id,
 	o.obs_id,
 	o.uuid,
@@ -46,6 +44,18 @@ AND o.voided = 0
 
 create index temp_diagnoses_e on temp_diagnoses(encounter_id);
 create index temp_diagnoses_p on temp_diagnoses(patient_id);
+
+-- emr_id, once per patient
+DROP TEMPORARY TABLE IF EXISTS temp_identifiers;
+CREATE TEMPORARY TABLE temp_identifiers (patient_id int(11), emr_id varchar(50));
+insert into temp_identifiers (patient_id)
+select distinct patient_id from temp_diagnoses;
+create index temp_identifiers_p on temp_identifiers(patient_id);
+update temp_identifiers set emr_id = patient_identifier(patient_id,'506add39-794f-11e8-9bcd-74e5f916c5ec');
+
+update temp_diagnoses t
+inner join temp_identifiers ti on ti.patient_id = t.patient_id
+set t.emr_id = ti.emr_id;
 
 -- encounter level information
 DROP TEMPORARY TABLE IF EXISTS temp_dx_encounter;
@@ -94,23 +104,40 @@ where o.voided = 0;
 
 create index temp_obs_concept_id on temp_obs(concept_id);
 create index temp_obs_ci1 on temp_obs(obs_group_id, concept_id);
+create index temp_obs_oi on temp_obs(obs_id);
+
+-- coded and non-coded diagnosis: the latest entered obs (highest obs_id) of the group (P10)
+drop temporary table if exists temp_obs_latest;
+create temporary table temp_obs_latest
+select obs_group_id, concept_id, max(obs_id) obs_id
+from temp_obs
+group by obs_group_id, concept_id;
+create index temp_obs_latest_gc on temp_obs_latest(obs_group_id, concept_id);
        
+ set @coded_dx = concept_from_mapping('PIH','DIAGNOSIS');
  update temp_diagnoses t
- inner join temp_obs o on o.obs_group_id = t.obs_id and o.concept_id = concept_from_mapping('PIH','DIAGNOSIS')
+ inner join temp_obs_latest l on l.obs_group_id = t.obs_id and l.concept_id = @coded_dx
+ inner join temp_obs o on o.obs_id = l.obs_id
  set coded_diagnosis = concept_name(o.value_coded,@locale),
 	coded_dx_concept_id = o.value_coded;
 
+ set @noncoded_dx = concept_from_mapping('PIH','Diagnosis or problem, non-coded');
  update temp_diagnoses t
- inner join temp_obs o on o.obs_group_id = t.obs_id and o.concept_id = concept_from_mapping('PIH','Diagnosis or problem, non-coded')
+ inner join temp_obs_latest l on l.obs_group_id = t.obs_id and l.concept_id = @noncoded_dx
+ inner join temp_obs o on o.obs_id = l.obs_id
  set non_coded_diagnosis = o.value_text,
 	coded_diagnosis = 'Diagnóstico sin codificación';
 
+set @dx_order = concept_from_mapping('PIH','7537');
+set @primary = concept_from_mapping('PIH','7534');
 update temp_diagnoses t
-inner join temp_obs o on o.obs_group_id = t.obs_id and o.concept_id = concept_from_mapping( 'PIH','7537') and o.value_coded = concept_from_mapping( 'PIH','7534')
+inner join temp_obs o on o.obs_group_id = t.obs_id and o.concept_id = @dx_order and o.value_coded = @primary
 set t.primary_diagnosis = 1;
 
+set @dx_first = concept_from_mapping('PIH','1379');
+set @first_time = concept_from_mapping('PIH','1345');
 update temp_diagnoses t
-inner join temp_obs o on o.obs_group_id = t.obs_id and o.concept_id = concept_from_mapping( 'PIH','1379') and o.value_coded = concept_from_mapping( 'PIH','1345')
+inner join temp_obs o on o.obs_group_id = t.obs_id and o.concept_id = @dx_first and o.value_coded = @first_time
 set t.first_time = 1;
 
 update temp_diagnoses set icd_10_code = retrieveICD10(coded_dx_concept_id);
