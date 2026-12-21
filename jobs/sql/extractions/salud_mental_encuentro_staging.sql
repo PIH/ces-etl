@@ -140,7 +140,17 @@ create index salud_mental_encountero_ci1 on salud_mental_encountero(encounter_id
 create index salud_mental_encountero_ci2 on salud_mental_encountero(patient_id);
 create index salud_mental_encountero_ci3 on salud_mental_encountero(data_entry_user_id);
 
-update salud_mental_encountero set emr_id = patient_identifier(patient_id, '506add39-794f-11e8-9bcd-74e5f916c5ec');
+-- emr_id, once per patient
+drop temporary table if exists temp_identifiers;
+create temporary table temp_identifiers (patient_id int(11), emr_id varchar(50));
+insert into temp_identifiers (patient_id)
+select distinct patient_id from salud_mental_encountero;
+create index temp_identifiers_p on temp_identifiers(patient_id);
+update temp_identifiers set emr_id = patient_identifier(patient_id, '506add39-794f-11e8-9bcd-74e5f916c5ec');
+
+update salud_mental_encountero e
+inner join temp_identifiers ti on ti.patient_id = e.patient_id
+set e.emr_id = ti.emr_id;
 update salud_mental_encountero set location = encounter_location_name(encounter_id);
 update salud_mental_encountero set age = age_at_enc(patient_id, encounter_id);
 update salud_mental_encountero set data_entry_person = username(data_entry_user_id);
@@ -235,54 +245,66 @@ set t.enc_rank =
                      or (c.date_created = t.date_created and c.obs_id < t.obs_id))))) + 1;
 create index temp_mh_medication_name_obs_idx1 on temp_mh_medication_name_obs(encounter_id, enc_rank);
 
+-- drug names by a join on drug_id: drugName() compares drug_id with a varchar, which can't use the primary key
+
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_1_obs_group_id = o.obs_group_id, e.medication_1_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_1_obs_group_id = o.obs_group_id, e.medication_1_name = d.name
 where o.enc_rank = 1;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_2_obs_group_id = o.obs_group_id, e.medication_2_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_2_obs_group_id = o.obs_group_id, e.medication_2_name = d.name
 where o.enc_rank = 2;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_3_obs_group_id = o.obs_group_id, e.medication_3_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_3_obs_group_id = o.obs_group_id, e.medication_3_name = d.name
 where o.enc_rank = 3;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_4_obs_group_id = o.obs_group_id, e.medication_4_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_4_obs_group_id = o.obs_group_id, e.medication_4_name = d.name
 where o.enc_rank = 4;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_5_obs_group_id = o.obs_group_id, e.medication_5_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_5_obs_group_id = o.obs_group_id, e.medication_5_name = d.name
 where o.enc_rank = 5;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_6_obs_group_id = o.obs_group_id, e.medication_6_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_6_obs_group_id = o.obs_group_id, e.medication_6_name = d.name
 where o.enc_rank = 6;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_7_obs_group_id = o.obs_group_id, e.medication_7_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_7_obs_group_id = o.obs_group_id, e.medication_7_name = d.name
 where o.enc_rank = 7;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_8_obs_group_id = o.obs_group_id, e.medication_8_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_8_obs_group_id = o.obs_group_id, e.medication_8_name = d.name
 where o.enc_rank = 8;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_9_obs_group_id = o.obs_group_id, e.medication_9_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_9_obs_group_id = o.obs_group_id, e.medication_9_name = d.name
 where o.enc_rank = 9;
 
 update salud_mental_encountero e
     inner join temp_mh_medication_name_obs o on e.encounter_id = o.encounter_id
-set e.medication_10_obs_group_id = o.obs_group_id, e.medication_10_name = drugName(o.value_drug)
+    left join drug d on d.drug_id = o.value_drug
+set e.medication_10_obs_group_id = o.obs_group_id, e.medication_10_name = d.name
 where o.enc_rank = 10;
 
 -- Once the medication names are established with the relevent groups, other group members can be added
@@ -316,6 +338,9 @@ update salud_mental_encountero set prenatal_care = if(mostRecentPatientProgramId
 
 update salud_mental_encountero set estimated_delivery_date = date(date_add(obs_value_datetime_from_temp(encounter_id, 'PIH', '968'), interval 280 day))
 where prenatal_care = TRUE;
+
+-- Indicators: from any obs of the encounter answered with the concept, as on master
+set @dx = concept_from_mapping('PIH', '3064');
 
 -- -------------------------------------------- Indicators - psychosis ----------------------------------
 
@@ -384,7 +409,8 @@ where o.value_coded in (@personality_disorders);
 SELECT concept_id INTO @conduct_disorder FROM concept WHERE uuid='142513AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 SELECT concept_id INTO @attention_deficit FROM concept WHERE uuid='13cc6ea1-8379-4ec3-ab01-fce1deed31e3';
 SELECT concept_from_mapping('PIH','10607') into @autism;
-SELECT concept_id INTO @oppositional_deficit FROM concept WHERE uuid='142513AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+-- oppositional defiant disorder, as in salud_mental_paciente_staging (was the conduct disorder uuid again)
+set @oppositional_deficit = concept_from_mapping('PIH','20338');
 
 update salud_mental_encountero set conduct_disorders = FALSE;
 update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.conduct_disorders = TRUE
@@ -404,17 +430,52 @@ where o.value_coded in (@suicidal_thoughts, @attempted_suicide);
 SELECT concept_id INTO @grief FROM concept WHERE uuid='121792AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
 update salud_mental_encountero set grief = FALSE, adaptive_disorders = FALSE;
-update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.grief = TRUE, adaptive_disorders = TRUE
+update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.grief = TRUE
 where o.value_coded in (@grief);
+
+-- adaptive disorders from their own diagnosis (PIH 14367), as in encuentro_consulta_staging and
+-- salud_mental_paciente_staging, not from grief
+set @adaptive_disorders = concept_from_mapping('PIH','14367');
+update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id set e.adaptive_disorders = TRUE
+where o.value_coded in (@adaptive_disorders);
 
 -- ------------------------------------ Diagnosis -------------------------------------------------------------------------------------------------------------------------------------------
 
 update salud_mental_encountero set diagnosis = obs_value_coded_list_from_temp(encounter_id, 'PIH', '3064', 'es');
 update salud_mental_encountero set diagnosis_en = obs_value_coded_list_from_temp(encounter_id, 'PIH', '3064', 'en');
 
-update salud_mental_encountero e inner join temp_obs o on e.encounter_id = o.encounter_id
-set e.primary_diagnosis = value_coded_name(o.obs_id, 'en')
-where o.concept_id = concept_from_mapping('PIH', '3064');
+-- primary diagnosis: as in encuentro_consulta, the diagnosis in the group marked primary (PIH 7537 = PIH 7534),
+-- else the latest entered diagnosis of the encounter (highest obs_id)
+set @dx_order = concept_from_mapping('PIH', '7537');
+set @primary_dx = concept_from_mapping('PIH', '7534');
+
+drop temporary table if exists temp_primary_dx_group;
+create temporary table temp_primary_dx_group
+select obs_group_id from temp_obs
+where concept_id = @dx_order and value_coded = @primary_dx and obs_group_id is not null;
+create index temp_primary_dx_group_g on temp_primary_dx_group(obs_group_id);
+
+drop temporary table if exists temp_marked_primary_dx;
+create temporary table temp_marked_primary_dx
+select o.encounter_id, max(o.obs_id) obs_id
+from temp_obs o
+inner join temp_primary_dx_group g on g.obs_group_id = o.obs_group_id
+where o.concept_id = @dx
+group by o.encounter_id;
+create index temp_marked_primary_dx_e on temp_marked_primary_dx(encounter_id);
+
+drop temporary table if exists temp_latest_dx;
+create temporary table temp_latest_dx
+select encounter_id, max(obs_id) obs_id
+from temp_obs
+where concept_id = @dx
+group by encounter_id;
+create index temp_latest_dx_e on temp_latest_dx(encounter_id);
+
+update salud_mental_encountero e
+inner join temp_latest_dx l on l.encounter_id = e.encounter_id
+left join temp_marked_primary_dx m on m.encounter_id = e.encounter_id
+set e.primary_diagnosis = value_coded_name(coalesce(m.obs_id, l.obs_id), 'en');
 
 -- --------------------------------------- Final Select -----------------------------------------------------------------------------------------------------------------------------------------
 SELECT
